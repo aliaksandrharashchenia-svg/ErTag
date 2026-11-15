@@ -5,17 +5,11 @@ import org.jaudiotagger.audio.AudioFile;
 import org.jaudiotagger.audio.AudioFileIO;
 import org.jaudiotagger.tag.FieldKey;
 import org.jaudiotagger.tag.Tag;
+import org.jaudiotagger.tag.flac.FlacTag;
 import org.jaudiotagger.tag.vorbiscomment.VorbisCommentTag;
 
 import java.nio.file.Path;
 
-/**
- * Класс для записи тегов в FLAC-файлы.
- *
- * @author alex.garag
- * @version 1.0
- * @since 2026-11-15
- */
 public class FlacTagWriter {
 
     public void writeTag(Path filePath, TagType tagType, String value) throws Exception {
@@ -28,8 +22,15 @@ public class FlacTagWriter {
         if (fieldKey != null) {
             tag.setField(fieldKey, value);
         } else {
-            // Для FLAC-тегов используем VorbisCommentTag
-            if (tag instanceof VorbisCommentTag vorbisTag) {
+            // Для FLAC достаем VorbisCommentTag из FlacTag
+            VorbisCommentTag vorbisTag = null;
+            if (tag instanceof FlacTag flacTag) {
+                vorbisTag = flacTag.getVorbisCommentTag();
+            } else if (tag instanceof VorbisCommentTag vt) {
+                vorbisTag = vt;
+            }
+
+            if (vorbisTag != null) {
                 vorbisTag.setField(tagName, value);
             } else {
                 throw new IllegalArgumentException("Тег не поддерживает произвольные поля: " + tagName);

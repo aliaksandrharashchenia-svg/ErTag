@@ -1,11 +1,13 @@
 package com.ertag;
 
 import com.ertag.model.AiConfig;
+import com.ertag.model.TagType;
 import com.ertag.model.Track;
 import com.ertag.service.LibraryScanner;
 import com.ertag.service.api.AiClient;
 import com.ertag.service.api.AiClientException;
 import com.ertag.service.api.AiClientProvider;
+import com.ertag.tag.FlacTagWriter;
 
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -62,7 +64,8 @@ public class App {
         System.out.println("\n--- НАЧАЛО ОБОГАЩЕНИЯ ---");
         System.out.println("Уникальных альбомов: " + library.size());
 
-        // 5. Обогащение
+        // 5. Обогащение и запись
+        FlacTagWriter tagWriter = new FlacTagWriter();
         int successAlbums = 0;
         int errorAlbums = 0;
 
@@ -72,28 +75,50 @@ public class App {
 
             System.out.println("\nОбработка альбома: " + albumName);
 
-            // 5.1. Запрос тегов альбома
+            // 5.1. Запрос и запись тегов альбома
             try {
+                // System.out.println("  [DEBUG] Имя альбома для мока: [" + albumName + "] длина=" + albumName.length());
                 Map<String, String> albumTags = aiClient.getAlbumTags(aiConfig, albumName, tracks);
                 System.out.println("  Получено тегов для альбома: " + albumTags.size());
-                // TODO: Здесь будет запись тегов в файлы (пока не пишем, чтобы не ломать)
+
+                if (!albumTags.isEmpty()) {
+                    for (Track track : tracks) {
+                        for (Map.Entry<String, String> tagEntry : albumTags.entrySet()) {
+                            try {
+                                TagType tagType = TagType.valueOf(tagEntry.getKey());
+                                tagWriter.writeTag(track.getPath(), tagType, tagEntry.getValue());
+                                //System.out.println("    [WRITE] " + track.getTitle() + " -> " + tagEntry.getKey() + " = " + tagEntry.getValue());
+                            } catch (Exception e) {
+                                System.err.println("    [ERROR] Не удалось записать " + tagEntry.getKey() + " в " + track.getTitle() + ": " + e.getMessage());
+                            }
+                        }
+                    }
+                    System.out.println("  Теги альбома записаны в файлы.");
+                }
                 successAlbums++;
             } catch (AiClientException e) {
                 System.err.println("  Ошибка получения тегов альбома: " + e.getMessage());
                 errorAlbums++;
-                continue; // Пропускаем треки этого альбома
+                continue;
+            } catch (Exception e) {
+                System.err.println("  Ошибка записи тегов альбома: " + e.getMessage());
             }
 
-            // 5.2. Запрос тегов для каждого трека
+            // 5.2. Запрос и запись тегов для каждого трека
             for (Track track : tracks) {
                 try {
                     Map<String, String> trackTags = aiClient.getTrackTags(aiConfig, track);
                     if (!trackTags.isEmpty()) {
-                        System.out.println("    [" + track.getTitle() + "] Получено тегов: " + trackTags.size());
+                        for (Map.Entry<String, String> tagEntry : trackTags.entrySet()) {
+                            TagType tagType = TagType.valueOf(tagEntry.getKey());
+                            tagWriter.writeTag(track.getPath(), tagType, tagEntry.getValue());
+                        }
+                        System.out.println("    [" + track.getTitle() + "] Теги записаны.");
                     }
-                    // TODO: Здесь будет запись тегов в файл
                 } catch (AiClientException e) {
-                    System.err.println("    [" + track.getTitle() + "] Ошибка: " + e.getMessage());
+                    System.err.println("    [" + track.getTitle() + "] Ошибка ИИ: " + e.getMessage());
+                } catch (Exception e) {
+                    System.err.println("    [" + track.getTitle() + "] Ошибка записи: " + e.getMessage());
                 }
             }
         }
