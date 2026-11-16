@@ -3,6 +3,7 @@ package com.ertag.service.api;
 import com.ertag.model.AiConfig;
 import com.ertag.model.Track;
 import com.google.gson.Gson;
+//import com.google.gsonGson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -80,11 +81,18 @@ public class HttpAiClient implements AiClient {
                     .get("content").getAsString();
 
             content = content.replaceAll("^```json\\s*", "").replaceAll("```$", "").trim();
+            // Если модель не закрыла JSON, пробуем починить
+            if (!content.endsWith("}")) {
+                content = content + "\"}";
+            }
 
             Map<String, String> tags = new HashMap<>();
             JsonObject tagsJson = JsonParser.parseString(content).getAsJsonObject();
             for (String key : tagsJson.keySet()) {
-                tags.put(key, tagsJson.get(key).getAsString());
+                var value = tagsJson.get(key);
+                if (value != null && !value.isJsonNull()) {
+                    tags.put(key, value.getAsString());
+                }
             }
 
             return tags;

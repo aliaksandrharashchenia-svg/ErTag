@@ -28,6 +28,9 @@ import java.util.Scanner;
 public class App {
 
     public static void main(String[] args) {
+        // Отключаем болтливые логи jaudiotagger
+        LogConfig.disableJaudiotaggerLogs();
+
         Scanner scanner = new Scanner(System.in);
 
         // 1. Путь к музыке
