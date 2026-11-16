@@ -14,6 +14,7 @@ public class AiClientProvider {
         }
         return switch (providerName.toLowerCase()) {
             case "mock" -> new MockAiClient();
+            case "aiai" -> new HttpAiClient();
             default -> throw new AiClientException("Неизвестный провайдер ИИ: " + providerName);
         };
     }

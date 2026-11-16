@@ -1,12 +1,15 @@
 package com.ertag;
 
 import com.ertag.model.AiConfig;
-import com.ertag.model.TagType;
+import com.ertag.model.AiKey;
+import com.ertag.model.AiProvider;
 import com.ertag.model.Track;
 import com.ertag.service.LibraryScanner;
 import com.ertag.service.api.AiClient;
 import com.ertag.service.api.AiClientException;
 import com.ertag.service.api.AiClientProvider;
+import com.ertag.service.config.ConstantSettingsProvider;
+import com.ertag.service.config.SettingsProvider;
 import com.ertag.tag.FlacTagWriter;
 
 import java.nio.file.Path;
@@ -20,7 +23,7 @@ import java.util.Scanner;
  *
  * @author alex.garag
  * @version 1.0
- * @since 2026-11-15
+ * @since 2026-11-16
  */
 public class App {
 
@@ -32,28 +35,60 @@ public class App {
         String inputPath = scanner.nextLine().trim();
         Path rootPath = Paths.get(inputPath);
 
-        // 2. Выбор провайдера ИИ
-        System.out.print("Введите провайдера ИИ (mock): ");
-        String provider = scanner.nextLine().trim();
+        // 2. Выбор провайдера
+        SettingsProvider settingsProvider = new ConstantSettingsProvider();
+        List<AiProvider> providers = settingsProvider.getAllProviders();
 
+        System.out.println("\nДоступные провайдеры:");
+        for (int i = 0; i < providers.size(); i++) {
+            System.out.println("  " + (i + 1) + ". " + providers.get(i));
+        }
+        System.out.print("Выберите провайдера: ");
+        int providerIdx = Integer.parseInt(scanner.nextLine().trim()) - 1;
+        AiProvider provider = providers.get(providerIdx);
+
+        // 3. Выбор ключа
+        List<AiKey> keys = provider.getKeys();
+        System.out.println("\nКлючи провайдера " + provider.getName() + ":");
+        for (int i = 0; i < keys.size(); i++) {
+            System.out.println("  " + (i + 1) + ". " + keys.get(i));
+        }
+        System.out.print("Выберите ключ: ");
+        int keyIdx = Integer.parseInt(scanner.nextLine().trim()) - 1;
+        AiKey key = keys.get(keyIdx);
+
+        // 4. Выбор модели
+        List<String> models = key.getModels();
+        System.out.println("\nМодели ключа " + key.getAlias() + ":");
+        for (int i = 0; i < models.size(); i++) {
+            System.out.println("  " + (i + 1) + ". " + models.get(i));
+        }
+        System.out.print("Выберите модель: ");
+        int modelIdx = Integer.parseInt(scanner.nextLine().trim()) - 1;
+        String model = models.get(modelIdx);
+
+        // 5. Создаем клиента и конфиг
         AiClient aiClient;
         try {
-            aiClient = AiClientProvider.createClient(provider);
+            aiClient = AiClientProvider.createClient(provider.getProviderType());
         } catch (AiClientException e) {
             System.err.println("Ошибка создания ИИ-клиента: " + e.getMessage());
             scanner.close();
             return;
         }
 
-        // 3. Конфигурация (пока пустая, для mock не нужна)
-        AiConfig aiConfig = new AiConfig(provider, "", "", "");
+        AiConfig aiConfig = new AiConfig(
+                provider.getProviderType(),
+                provider.getBaseUrl(),
+                key.getApiKey(),
+                model
+        );
 
-        // 4. Сканирование
+        // 6. Сканирование
         LibraryScanner scannerService = new LibraryScanner();
         Map<String, List<Track>> library;
-
         try {
-            System.out.println("Сканирование...");
+            System.out.println("\nСканирование...");
             library = scannerService.scan(rootPath);
         } catch (Exception e) {
             System.err.println("Критическая ошибка при сканировании: " + e.getMessage());
@@ -64,7 +99,7 @@ public class App {
         System.out.println("\n--- НАЧАЛО ОБОГАЩЕНИЯ ---");
         System.out.println("Уникальных альбомов: " + library.size());
 
-        // 5. Обогащение и запись
+        // 7. Обогащение и запись
         FlacTagWriter tagWriter = new FlacTagWriter();
         int successAlbums = 0;
         int errorAlbums = 0;
@@ -75,9 +110,8 @@ public class App {
 
             System.out.println("\nОбработка альбома: " + albumName);
 
-            // 5.1. Запрос и запись тегов альбома
+            // 7.1. Теги альбома
             try {
-                // System.out.println("  [DEBUG] Имя альбома для мока: [" + albumName + "] длина=" + albumName.length());
                 Map<String, String> albumTags = aiClient.getAlbumTags(aiConfig, albumName, tracks);
                 System.out.println("  Получено тегов для альбома: " + albumTags.size());
 
@@ -85,11 +119,10 @@ public class App {
                     for (Track track : tracks) {
                         for (Map.Entry<String, String> tagEntry : albumTags.entrySet()) {
                             try {
-                                TagType tagType = TagType.valueOf(tagEntry.getKey());
+                                com.ertag.model.TagType tagType = com.ertag.model.TagType.valueOf(tagEntry.getKey());
                                 tagWriter.writeTag(track.getPath(), tagType, tagEntry.getValue());
-                                //System.out.println("    [WRITE] " + track.getTitle() + " -> " + tagEntry.getKey() + " = " + tagEntry.getValue());
-                            } catch (Exception e) {
-                                System.err.println("    [ERROR] Не удалось записать " + tagEntry.getKey() + " в " + track.getTitle() + ": " + e.getMessage());
+                            } catch (IllegalArgumentException e) {
+                                System.err.println("    [SKIP] Неизвестный тег от ИИ: " + tagEntry.getKey());
                             }
                         }
                     }
@@ -104,14 +137,18 @@ public class App {
                 System.err.println("  Ошибка записи тегов альбома: " + e.getMessage());
             }
 
-            // 5.2. Запрос и запись тегов для каждого трека
+            // 7.2. Теги треков
             for (Track track : tracks) {
                 try {
                     Map<String, String> trackTags = aiClient.getTrackTags(aiConfig, track);
                     if (!trackTags.isEmpty()) {
                         for (Map.Entry<String, String> tagEntry : trackTags.entrySet()) {
-                            TagType tagType = TagType.valueOf(tagEntry.getKey());
-                            tagWriter.writeTag(track.getPath(), tagType, tagEntry.getValue());
+                            try {
+                                com.ertag.model.TagType tagType = com.ertag.model.TagType.valueOf(tagEntry.getKey());
+                                tagWriter.writeTag(track.getPath(), tagType, tagEntry.getValue());
+                            } catch (IllegalArgumentException e) {
+                                System.err.println("    [" + track.getTitle() + "] Неизвестный тег: " + tagEntry.getKey());
+                            }
                         }
                         System.out.println("    [" + track.getTitle() + "] Теги записаны.");
                     }
