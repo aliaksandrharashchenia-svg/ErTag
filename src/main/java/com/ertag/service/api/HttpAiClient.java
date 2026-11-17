@@ -1,6 +1,7 @@
 package com.ertag.service.api;
 
 import com.ertag.model.AiConfig;
+import com.ertag.model.TagType;
 import com.ertag.model.Track;
 import com.google.gson.Gson;
 //import com.google.gsonGson;
@@ -38,12 +39,17 @@ public class HttpAiClient implements AiClient {
     }
 
     @Override
-    public Map<String, String> getTrackTags(AiConfig config, Track track) throws AiClientException {
-        String prompt = "Ты — музыкальный эксперт. Верни JSON с тегами для трека '" + track.getTitle() + "' исполнителя '" + track.getArtist() + "'. " +
-                "Поля: COMPOSER (композитор), LYRICIST (автор текста), LYRICS (текст песни, если известен). " +
-                "Ответ должен быть строго в формате JSON, без пояснений и без Markdown-обертки.";
+    public Map<String, String> getTrackTags(AiConfig config, Track track, List<TagType> tags) throws AiClientException {
+        StringBuilder promptBuilder = new StringBuilder();
+        promptBuilder.append("Ты — музыкальный эксперт. Верни JSON с тегами для трека '")
+                .append(track.getTitle()).append("' исполнителя '").append(track.getArtist()).append("'. Поля: ");
 
-        return executeRequest(config, prompt);
+        for (TagType tag : tags) {
+            promptBuilder.append(tag.name()).append(", ");
+        }
+        promptBuilder.append(". Ответ должен быть строго в формате JSON, без пояснений и без Markdown-обертки.");
+
+        return executeRequest(config, promptBuilder.toString());
     }
 
     private Map<String, String> executeRequest(AiConfig config, String prompt) throws AiClientException {

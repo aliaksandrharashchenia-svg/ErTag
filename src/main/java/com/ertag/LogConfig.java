@@ -1,13 +1,18 @@
 package com.ertag;
 
-import java.util.logging.Level;
-import java.util.logging.Logger;
+import java.io.InputStream;
+import java.util.logging.LogManager;
 
 public class LogConfig {
-    // Статическое поле хранит ссылку, чтобы GC не удалил логгер
-    private static final Logger JAUDIOTAGGER_LOGGER = Logger.getLogger("org.jaudiotagger");
-
-    public static void disableJaudiotaggerLogs() {
-        JAUDIOTAGGER_LOGGER.setLevel(Level.OFF);
+    public static void init() {
+        try (InputStream config = LogConfig.class.getClassLoader().getResourceAsStream("logging.properties")) {
+            if (config != null) {
+                LogManager.getLogManager().readConfiguration(config);
+            } else {
+                System.err.println("Не найден logging.properties");
+            }
+        } catch (Exception e) {
+            System.err.println("Ошибка настройки логирования: " + e.getMessage());
+        }
     }
 }

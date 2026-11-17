@@ -1,6 +1,7 @@
 package com.ertag.service.api;
 
 import com.ertag.model.AiConfig;
+import com.ertag.model.TagType;
 import com.ertag.model.Track;
 import java.util.HashMap;
 import java.util.List;
@@ -28,13 +29,13 @@ public class MockAiClient implements AiClient {
     }
 
     @Override
-    public Map<String, String> getTrackTags(AiConfig config, Track track) throws AiClientException {
-        Map<String, String> tags = new HashMap<>();
+    public Map<String, String> getTrackTags(AiConfig config, Track track, List<TagType> tags) throws AiClientException {
+        Map<String, String> result = new HashMap<>();
         if (track.getTitle().equalsIgnoreCase("Dancing Queen")) {
-            tags.put("COMPOSER", "Benny Andersson, Björn Ulvaeus, Stig Anderson");
-            tags.put("LYRICIST", "Stig Anderson");
-            tags.put("LYRICS", "You can dance, you can jive...");
+            if (tags.contains(TagType.COMPOSER)) result.put("COMPOSER", "Benny Andersson, Björn Ulvaeus, Stig Anderson");
+            if (tags.contains(TagType.LYRICIST)) result.put("LYRICIST", "Stig Anderson");
+            if (tags.contains(TagType.LYRICS)) result.put("LYRICS", "You can dance, you can jive...");
         }
-        return tags;
+        return result;
     }
 }
