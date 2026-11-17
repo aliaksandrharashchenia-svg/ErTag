@@ -11,6 +11,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.stream.Stream;
 
 /**
@@ -22,6 +24,7 @@ import java.util.stream.Stream;
  */
 public class LibraryScanner {
 
+    private static final Logger logger = Logger.getLogger(LibraryScanner.class.getName());
     private final FlacTagReader tagReader = new FlacTagReader();
 
     /**
@@ -30,7 +33,7 @@ public class LibraryScanner {
      *
      * @param rootPath корневая папка (например, "исполнители")
      * @return сгруппированные треки
-     * @throws IOException при ошибках доступа к файловой системе
+     * @throws IOException при критических ошибках доступа к файловой системе (например, папки нет)
      */
     public Map<String, List<Track>> scan(Path rootPath) throws IOException {
         Map<String, List<Track>> library = new HashMap<>();
@@ -49,6 +52,9 @@ public class LibraryScanner {
 
         System.out.println("Найдено FLAC-файлов: " + flacFiles.size());
 
+        int successCount = 0;
+        int errorCount = 0;
+
         for (Path flacPath : flacFiles) {
             try {
                 Track track = readTrack(flacPath);
@@ -60,11 +66,18 @@ public class LibraryScanner {
                 }
 
                 library.computeIfAbsent(albumName, k -> new ArrayList<>()).add(track);
+                successCount++;
             } catch (Exception e) {
-                System.err.println("Ошибка чтения файла " + flacPath.getFileName() + ": " + e.getMessage());
+                errorCount++;
+                logger.log(Level.WARNING, "Не удалось прочитать файл " + flacPath.getFileName() + ": " + e.getMessage());
             }
         }
 
+        if (errorCount > 0) {
+            System.out.println("Внимание: пропущено файлов из-за ошибок чтения: " + errorCount);
+        }
+
+        logger.info("Сканирование завершено. Успешно: " + successCount + ", ошибок: " + errorCount);
         return library;
     }
 
