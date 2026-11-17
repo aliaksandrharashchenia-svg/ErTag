@@ -4,7 +4,6 @@ import com.ertag.model.AiConfig;
 import com.ertag.model.TagType;
 import com.ertag.model.Track;
 import com.google.gson.Gson;
-//import com.google.gsonGson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -35,24 +34,32 @@ public class HttpAiClient implements AiClient {
                 "Поля: ORGANIZATION (издатель/лейбл), LABELNO (каталожный номер), COPYRIGHT (копирайт), COMMENT (краткая история альбома). " +
                 "Ответ должен быть строго в формате JSON, без пояснений и без Markdown-обертки.";
 
-        return executeRequest(config, prompt);
+        String rawJson = executeRawRequest(config, prompt);
+        return parseFlatJson(rawJson);
     }
 
     @Override
-    public Map<String, String> getTrackTags(AiConfig config, Track track, List<TagType> tags) throws AiClientException {
-        StringBuilder promptBuilder = new StringBuilder();
-        promptBuilder.append("Ты — музыкальный эксперт. Верни JSON с тегами для трека '")
-                .append(track.getTitle()).append("' исполнителя '").append(track.getArtist()).append("'. Поля: ");
-
-        for (TagType tag : tags) {
-            promptBuilder.append(tag.name()).append(", ");
+    public Map<String, Map<String, String>> getTrackTagsBatch(AiConfig config, List<Track> tracks, List<TagType> tags) throws AiClientException {
+        StringBuilder trackList = new StringBuilder();
+        for (Track track : tracks) {
+            trackList.append("- ").append(track.getTitle()).append("\n");
         }
-        promptBuilder.append(". Ответ должен быть строго в формате JSON, без пояснений и без Markdown-обертки.");
 
-        return executeRequest(config, promptBuilder.toString());
+        StringBuilder fields = new StringBuilder();
+        for (TagType tag : tags) {
+            fields.append(tag.name()).append(", ");
+        }
+
+        String prompt = "Ты — музыкальный эксперт. Верни JSON-объект, где ключи — это названия треков, а значения — объекты с тегами. " +
+                "Список треков:\n" + trackList +
+                "Поля для заполнения: " + fields +
+                "Ответ должен быть строго в формате JSON, без пояснений и без Markdown-обертки.";
+
+        String rawJson = executeRawRequest(config, prompt);
+        return parseNestedJson(rawJson);
     }
 
-    private Map<String, String> executeRequest(AiConfig config, String prompt) throws AiClientException {
+    private String executeRawRequest(AiConfig config, String prompt) throws AiClientException {
         try {
             JsonObject message = new JsonObject();
             message.addProperty("role", "user");
@@ -86,31 +93,54 @@ public class HttpAiClient implements AiClient {
                     .getAsJsonObject("message")
                     .get("content").getAsString();
 
-            // Очищаем от возможных маркеров Markdown
             content = content.replaceAll("^```json\\s*", "").replaceAll("```$", "").trim();
 
-            // Попытка починить обрезанный JSON (если модель не закрыла скобку)
             if (!content.endsWith("}")) {
                 content = content + "\"}";
             }
-
-            Map<String, String> tags = new HashMap<>();
-            JsonObject tagsJson = JsonParser.parseString(content).getAsJsonObject();
-
-            for (String key : tagsJson.keySet()) {
-                var value = tagsJson.get(key);
-                // Защита от JsonNull
-                if (value != null && !value.isJsonNull()) {
-                    tags.put(key, value.getAsString());
-                }
-            }
-
-            return tags;
+            return content;
 
         } catch (AiClientException e) {
             throw e;
         } catch (Exception e) {
             throw new AiClientException("Ошибка при запросе к API: " + e.getMessage(), e);
         }
+    }
+
+    private Map<String, String> parseFlatJson(String content) throws AiClientException {
+        Map<String, String> tags = new HashMap<>();
+        try {
+            JsonObject tagsJson = JsonParser.parseString(content).getAsJsonObject();
+            for (String key : tagsJson.keySet()) {
+                var value = tagsJson.get(key);
+                if (value != null && !value.isJsonNull()) {
+                    tags.put(key, value.getAsString());
+                }
+            }
+        } catch (Exception e) {
+            throw new AiClientException("Ошибка парсинга JSON: " + e.getMessage(), e);
+        }
+        return tags;
+    }
+
+    private Map<String, Map<String, String>> parseNestedJson(String content) throws AiClientException {
+        Map<String, Map<String, String>> result = new HashMap<>();
+        try {
+            JsonObject root = JsonParser.parseString(content).getAsJsonObject();
+            for (String trackTitle : root.keySet()) {
+                JsonObject tagsObj = root.getAsJsonObject(trackTitle);
+                Map<String, String> trackTags = new HashMap<>();
+                for (String tagKey : tagsObj.keySet()) {
+                    var val = tagsObj.get(tagKey);
+                    if (val != null && !val.isJsonNull()) {
+                        trackTags.put(tagKey, val.getAsString());
+                    }
+                }
+                result.put(trackTitle, trackTags);
+            }
+        } catch (Exception e) {
+            throw new AiClientException("Ошибка парсинга вложенного JSON: " + e.getMessage(), e);
+        }
+        return result;
     }
 }

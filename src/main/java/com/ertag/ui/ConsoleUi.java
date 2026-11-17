@@ -1,6 +1,10 @@
 package com.ertag.ui;
 
-import com.ertag.model.*;
+import com.ertag.model.AiConfig;
+import com.ertag.model.AiKey;
+import com.ertag.model.AiProvider;
+import com.ertag.model.TagType;
+import com.ertag.model.Track;
 import com.ertag.service.LibraryScanner;
 import com.ertag.service.api.AiClient;
 import com.ertag.service.api.AiClientException;
@@ -8,13 +12,22 @@ import com.ertag.service.api.AiClientProvider;
 import com.ertag.service.config.ConstantSettingsProvider;
 import com.ertag.service.config.SettingsProvider;
 import com.ertag.tag.FlacTagWriter;
-//import com.ertag.tag.TagMapper;
 
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Scanner;
 import java.util.logging.Logger;
 
+/**
+ * Консольный интерфейс приложения ErTag.
+ *
+ * @author alex.garag
+ * @version 1.0
+ * @since 2026-11-17
+ */
 public class ConsoleUi {
     private static final Logger logger = Logger.getLogger(ConsoleUi.class.getName());
     private final Scanner scanner = new Scanner(System.in);
@@ -94,26 +107,29 @@ public class ConsoleUi {
                 logger.warning("  Ошибка записи тегов альбома: " + e.getMessage());
             }
 
-            // 2. Теги треков
-            for (Track track : tracks) {
-                try {
-                    Map<String, String> trackTags = aiClient.getTrackTags(aiConfig, track, selectedTrackTags);
-                    if (!trackTags.isEmpty()) {
+            // 2. Теги треков (батчем)
+            try {
+                Map<String, Map<String, String>> batchTags = aiClient.getTrackTagsBatch(aiConfig, tracks, selectedTrackTags);
+                for (Track track : tracks) {
+                    Map<String, String> trackTags = batchTags.get(track.getTitle());
+                    if (trackTags != null && !trackTags.isEmpty()) {
                         for (Map.Entry<String, String> tagEntry : trackTags.entrySet()) {
                             try {
                                 TagType tagType = TagType.valueOf(tagEntry.getKey());
                                 tagWriter.writeTag(track.getPath(), tagType, tagEntry.getValue());
                             } catch (IllegalArgumentException e) {
                                 System.err.println("    [" + track.getTitle() + "] Неизвестный тег: " + tagEntry.getKey());
+                            } catch (Exception e) {
+                                System.err.println("    [" + track.getTitle() + "] Ошибка записи тега: " + e.getMessage());
                             }
                         }
                         System.out.println("    [" + track.getTitle() + "] Теги записаны.");
+                    } else {
+                        System.out.println("    [" + track.getTitle() + "] ИИ не вернул теги.");
                     }
-                } catch (AiClientException e) {
-                    logger.warning("    [" + track.getTitle() + "] Ошибка ИИ: " + e.getMessage());
-                } catch (Exception e) {
-                    logger.warning("    [" + track.getTitle() + "] Ошибка записи: " + e.getMessage());
                 }
+            } catch (AiClientException e) {
+                logger.warning("  Ошибка получения тегов треков (батч): " + e.getMessage());
             }
         }
 
@@ -154,7 +170,6 @@ public class ConsoleUi {
         System.out.println("\nДоступные теги для треков:");
         TagType[] allTags = TagType.values();
 
-        // Выводим список с номерами
         for (int i = 0; i < allTags.length; i++) {
             System.out.printf("  %2d - %s%n", (i + 1), allTags[i]);
         }
@@ -171,9 +186,7 @@ public class ConsoleUi {
                 } else {
                     System.out.println("  [WARN] Тег с номером " + (index + 1) + " не существует. Пропущен.");
                 }
-            } catch (NumberFormatException ignored) {
-                // Пропускаем мусор
-            }
+            } catch (NumberFormatException ignored) {}
         }
 
         if (selected.isEmpty()) {

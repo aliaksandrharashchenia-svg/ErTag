@@ -3,6 +3,7 @@ package com.ertag.service.api;
 import com.ertag.model.AiConfig;
 import com.ertag.model.TagType;
 import com.ertag.model.Track;
+
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,13 +30,19 @@ public class MockAiClient implements AiClient {
     }
 
     @Override
-    public Map<String, String> getTrackTags(AiConfig config, Track track, List<TagType> tags) throws AiClientException {
-        Map<String, String> result = new HashMap<>();
-        if (track.getTitle().equalsIgnoreCase("Dancing Queen")) {
-            if (tags.contains(TagType.COMPOSER)) result.put("COMPOSER", "Benny Andersson, Björn Ulvaeus, Stig Anderson");
-            if (tags.contains(TagType.LYRICIST)) result.put("LYRICIST", "Stig Anderson");
-            if (tags.contains(TagType.LYRICS)) result.put("LYRICS", "You can dance, you can jive...");
+    public Map<String, Map<String, String>> getTrackTagsBatch(AiConfig config, List<Track> tracks, List<TagType> tags) throws AiClientException {
+        Map<String, Map<String, String>> result = new HashMap<>();
+
+        for (Track track : tracks) {
+            Map<String, String> trackTags = new HashMap<>();
+            if (track.getTitle().equalsIgnoreCase("Dancing Queen")) {
+                if (tags.contains(TagType.COMPOSER)) trackTags.put("COMPOSER", "Benny Andersson, Björn Ulvaeus, Stig Anderson");
+                if (tags.contains(TagType.LYRICIST)) trackTags.put("LYRICIST", "Stig Anderson");
+                if (tags.contains(TagType.LYRICS)) trackTags.put("LYRICS", "You can dance, you can jive...");
+            }
+            result.put(track.getTitle(), trackTags);
         }
+
         return result;
     }
 }
