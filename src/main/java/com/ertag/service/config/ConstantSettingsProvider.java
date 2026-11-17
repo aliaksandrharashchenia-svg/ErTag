@@ -23,8 +23,14 @@ public class ConstantSettingsProvider implements SettingsProvider {
                     List.of(
                             new AiKey(
                                     "Основной ключ",
-                                    "sk-aiai-ALdIs8RWYkAv-lKg6X7KXS50E61fs4oV4d4WsHCkvVE",
-                                    List.of("gpt-4o", "claude-3-5-sonnet-20241022", "gemini-2.0-flash")
+                                    "sk-aiai-ALdIs8RWYkAv-lKg6X7KXS50E61fs4oV4d4WsHCkvVE", // Замени на свой реальный ключ!
+                                    List.of(
+                                            "deepseek-v4-flash",            // Дешевая, быстрая, Structured output
+                                            "deepseek-v4-1-flash",          // Чуть дороже
+                                            "deepseek-chat",                // Классика
+                                            "gpt-4o",                       // Резерв
+                                            "claude-3-5-sonnet-20241022"    // Резерв
+                                    )
                             )
                     )
             )
