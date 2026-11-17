@@ -80,16 +80,20 @@ public class HttpAiClient implements AiClient {
                     .getAsJsonObject("message")
                     .get("content").getAsString();
 
+            // Очищаем от возможных маркеров Markdown
             content = content.replaceAll("^```json\\s*", "").replaceAll("```$", "").trim();
-            // Если модель не закрыла JSON, пробуем починить
+
+            // Попытка починить обрезанный JSON (если модель не закрыла скобку)
             if (!content.endsWith("}")) {
                 content = content + "\"}";
             }
 
             Map<String, String> tags = new HashMap<>();
             JsonObject tagsJson = JsonParser.parseString(content).getAsJsonObject();
+
             for (String key : tagsJson.keySet()) {
                 var value = tagsJson.get(key);
+                // Защита от JsonNull
                 if (value != null && !value.isJsonNull()) {
                     tags.put(key, value.getAsString());
                 }
