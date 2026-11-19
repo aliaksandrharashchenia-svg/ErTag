@@ -50,10 +50,10 @@ public class DatabaseSettingsProvider implements SettingsProvider {
 
                 // 3. Собираем AiProvider
                 AiProvider aiProvider = new AiProvider(
-                        String.valueOf(dbProv.getId()), // ID в виде строки
+                        String.valueOf(dbProv.getId()),
                         dbProv.getProviderName(),
                         dbProv.getApiUrl(),
-                        dbProv.getProviderName().toLowerCase(), // предполагаем, что тип = имя (aiai)
+                        dbProv.getProviderName().toLowerCase(), // передаем как есть в нижнем регистре
                         aiKeys
                 );
                 result.add(aiProvider);
@@ -62,20 +62,5 @@ public class DatabaseSettingsProvider implements SettingsProvider {
             System.err.println("Ошибка при чтении настроек из БД: " + e.getMessage());
         }
         return result;
-    }
-
-    @Override
-    public AiProvider getProviderById(String id) {
-        // Пока не используется, но можно реализовать аналогично
-        return getAllProviders().stream()
-                .filter(p -> p.getId().equals(id))
-                .findFirst()
-                .orElse(null);
-    }
-
-    @Override
-    public AiProvider getDefaultProvider() {
-        List<AiProvider> all = getAllProviders();
-        return all.isEmpty() ? null : all.get(0);
     }
 }

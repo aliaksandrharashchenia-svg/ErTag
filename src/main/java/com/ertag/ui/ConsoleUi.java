@@ -138,8 +138,16 @@ public class ConsoleUi {
         System.out.println("Ошибок альбомов: " + errorAlbums);
     }
 
+    /* TODO: Определиться с логикой выбора тегов.
+    TODO: текст песни - нужен перевод?
+    TODO: сопоставить английские и русские названия тегов
+    TODO: история создания альбома
+    TODO: история создания трека
+    TODO: об исполнителе
+// Сейчас альбомные теги (ORGANIZATION, LABELNO, COPYRIGHT, COMMENT)
+// запрашиваются жестко, независимо от выбора пользователя.
     // --- Вспомогательные методы выбора ---
-
+*/
     private AiProvider selectProvider(List<AiProvider> providers) {
         System.out.println("\nДоступные провайдеры:");
         for (int i = 0; i < providers.size(); i++) {

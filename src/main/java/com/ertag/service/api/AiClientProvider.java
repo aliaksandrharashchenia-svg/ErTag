@@ -12,10 +12,13 @@ public class AiClientProvider {
         if (providerName == null || providerName.isBlank()) {
             throw new AiClientException("Имя провайдера ИИ не указано");
         }
-        return switch (providerName.toLowerCase()) {
-            case "mock" -> new MockAiClient();
-            case "aiai" -> new HttpAiClient();
-            default -> throw new AiClientException("Неизвестный провайдер ИИ: " + providerName);
-        };
+
+        // Если это тестовый мок — возвращаем заглушку
+        if (providerName.toLowerCase().contains("mock")) {
+            return new MockAiClient();
+        }
+
+        // Для всех остальных (AIAI.BY, OpenAI, Ollama и т.д.) — используем HTTP-клиент
+        return new HttpAiClient();
     }
 }

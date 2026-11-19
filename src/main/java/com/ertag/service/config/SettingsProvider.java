@@ -13,6 +13,4 @@ import java.util.List;
  */
 public interface SettingsProvider {
     List<AiProvider> getAllProviders();
-    AiProvider getProviderById(String id);
-    AiProvider getDefaultProvider();
 }
