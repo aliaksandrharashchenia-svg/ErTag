@@ -9,7 +9,7 @@ import com.ertag.service.LibraryScanner;
 import com.ertag.service.api.AiClient;
 import com.ertag.service.api.AiClientException;
 import com.ertag.service.api.AiClientProvider;
-import com.ertag.service.config.ConstantSettingsProvider;
+import com.ertag.service.config.DatabaseSettingsProvider;
 import com.ertag.service.config.SettingsProvider;
 import com.ertag.tag.FlacTagWriter;
 
@@ -37,7 +37,7 @@ public class ConsoleUi {
         Path rootPath = Paths.get(scanner.nextLine().trim());
 
         // Выбор профиля ИИ
-        SettingsProvider settingsProvider = new ConstantSettingsProvider();
+        SettingsProvider settingsProvider = new DatabaseSettingsProvider();
         List<AiProvider> providers = settingsProvider.getAllProviders();
         AiProvider provider = selectProvider(providers);
         AiKey key = selectKey(provider);
