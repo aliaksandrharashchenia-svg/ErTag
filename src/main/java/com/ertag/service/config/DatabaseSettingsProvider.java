@@ -8,6 +8,7 @@ import com.ertag.model.AiModel;
 import com.ertag.model.AiProvider;
 import com.ertag.model.ApiKey;
 import com.ertag.model.Provider;
+import org.springframework.stereotype.Service;
 
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -20,15 +21,26 @@ import java.util.List;
  * @version 1.0
  * @since 2026-11-19
  */
+@Service
 public class DatabaseSettingsProvider implements SettingsProvider {
 
-    private final ProviderDao providerDao = new ProviderDao();
-    private final ApiKeyDao apiKeyDao = new ApiKeyDao();
-    private final ModelDao modelDao = new ModelDao();
+    private final ProviderDao providerDao;
+    private final ApiKeyDao apiKeyDao;
+    private final ModelDao modelDao;
+
+    // Внедрение зависимостей через конструктор
+    public DatabaseSettingsProvider(ProviderDao providerDao, ApiKeyDao apiKeyDao, ModelDao modelDao) {
+        this.providerDao = providerDao;
+        this.apiKeyDao = apiKeyDao;
+        this.modelDao = modelDao;
+    }
 
     @Override
     public List<AiProvider> getAllProviders() {
         List<AiProvider> result = new ArrayList<>();
+
+        // В Spring JDBC мы не ловим SQLException так, как раньше,
+        // Spring сам обернет их в DataAccessException, но для простоты пока оставим так.
         try {
             List<Provider> dbProviders = providerDao.getAll();
 
@@ -53,12 +65,12 @@ public class DatabaseSettingsProvider implements SettingsProvider {
                         String.valueOf(dbProv.getId()),
                         dbProv.getProviderName(),
                         dbProv.getApiUrl(),
-                        dbProv.getProviderName().toLowerCase(), // передаем как есть в нижнем регистре
+                        dbProv.getProviderName().toLowerCase(),
                         aiKeys
                 );
                 result.add(aiProvider);
             }
-        } catch (SQLException e) {
+        } catch (Exception e) {
             System.err.println("Ошибка при чтении настроек из БД: " + e.getMessage());
         }
         return result;

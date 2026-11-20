@@ -1,8 +1,14 @@
 package com.ertag.db.dao;
 
 import com.ertag.model.Square;
-import java.sql.*;
-import java.util.ArrayList;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
+import org.springframework.stereotype.Repository;
+
+import java.sql.PreparedStatement;
+import java.sql.Statement;
 import java.util.List;
 
 /**
@@ -10,42 +16,54 @@ import java.util.List;
  *
  * @author alex.garag
  * @version 1.0
- * @since 2026-11-19
+ * @since 2026-11-20
  */
-public class SquareDao extends BaseDao {
+@Repository
+public class SquareDao {
 
-    public List<Square> getAll() throws SQLException {
-        List<Square> squares = new ArrayList<>();
-        String sql = "SELECT * FROM square ORDER BY artist_name";
+    private final JdbcTemplate jdbcTemplate;
 
-        try (Connection conn = getConnection();
-             Statement stmt = conn.createStatement();
-             ResultSet rs = stmt.executeQuery(sql)) {
-
-            while (rs.next()) {
-                Square s = new Square();
-                s.setId(rs.getLong("id"));
-                s.setArtistName(rs.getString("artist_name"));
-                s.setComment(rs.getString("comment"));
-                squares.add(s);
-            }
-        }
-        return squares;
+    public SquareDao(JdbcTemplate jdbcTemplate) {
+        this.jdbcTemplate = jdbcTemplate;
     }
 
-    public void save(Square square) throws SQLException {
-        String sql = "INSERT INTO square (artist_name, comment) VALUES (?, ?)";
-        try (Connection conn = getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-            pstmt.setString(1, square.getArtistName());
-            pstmt.setString(2, square.getComment());
-            pstmt.executeUpdate();
+    private static final RowMapper<Square> SQUARE_ROW_MAPPER = (rs, rowNum) -> {
+        Square s = new Square();
+        s.setId(rs.getLong("id"));
+        s.setArtistName(rs.getString("artist_name"));
+        s.setComment(rs.getString("comment"));
 
-            try (ResultSet keys = pstmt.getGeneratedKeys()) {
-                if (keys.next()) {
-                    square.setId(keys.getLong(1));
-                }
+        long stageId = rs.getLong("processing_stage_id");
+        if (!rs.wasNull()) {
+            s.setProcessingStageId(stageId);
+        }
+        return s;
+    };
+
+    public List<Square> getAll() {
+        String sql = "SELECT * FROM square ORDER BY artist_name";
+        return jdbcTemplate.query(sql, SQUARE_ROW_MAPPER);
+    }
+
+    public void save(Square square) {
+        String sql = "INSERT INTO square (artist_name, comment, processing_stage_id) VALUES (?, ?, ?)";
+
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+
+        jdbcTemplate.update(connection -> {
+            PreparedStatement ps = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
+            ps.setString(1, square.getArtistName());
+            ps.setString(2, square.getComment());
+            if (square.getProcessingStageId() != null) {
+                ps.setLong(3, square.getProcessingStageId());
+            } else {
+                ps.setNull(3, java.sql.Types.BIGINT);
             }
+            return ps;
+        }, keyHolder);
+
+        if (keyHolder.getKey() != null) {
+            square.setId(keyHolder.getKey().longValue());
         }
     }
 }

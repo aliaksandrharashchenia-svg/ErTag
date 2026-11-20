@@ -9,9 +9,9 @@ import com.ertag.service.LibraryScanner;
 import com.ertag.service.api.AiClient;
 import com.ertag.service.api.AiClientException;
 import com.ertag.service.api.AiClientProvider;
-import com.ertag.service.config.DatabaseSettingsProvider;
 import com.ertag.service.config.SettingsProvider;
 import com.ertag.tag.FlacTagWriter;
+import org.springframework.stereotype.Component;
 
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -28,17 +28,28 @@ import java.util.logging.Logger;
  * @version 1.0
  * @since 2026-11-17
  */
+@Component
 public class ConsoleUi {
     private static final Logger logger = Logger.getLogger(ConsoleUi.class.getName());
     private final Scanner scanner = new Scanner(System.in);
+    private final SettingsProvider settingsProvider;
+
+    // Внедряем настройки через конструктор
+    public ConsoleUi(SettingsProvider settingsProvider) {
+        this.settingsProvider = settingsProvider;
+    }
 
     public void start() {
         System.out.print("Введите путь к корневой папке с музыкой: ");
         Path rootPath = Paths.get(scanner.nextLine().trim());
 
         // Выбор профиля ИИ
-        SettingsProvider settingsProvider = new DatabaseSettingsProvider();
         List<AiProvider> providers = settingsProvider.getAllProviders();
+        if (providers.isEmpty()) {
+            System.out.println("В базе данных нет настроенных провайдеров.");
+            return;
+        }
+
         AiProvider provider = selectProvider(providers);
         AiKey key = selectKey(provider);
         String model = selectModel(key);
@@ -138,16 +149,8 @@ public class ConsoleUi {
         System.out.println("Ошибок альбомов: " + errorAlbums);
     }
 
-    /* TODO: Определиться с логикой выбора тегов.
-    TODO: текст песни - нужен перевод?
-    TODO: сопоставить английские и русские названия тегов
-    TODO: история создания альбома
-    TODO: история создания трека
-    TODO: об исполнителе
-// Сейчас альбомные теги (ORGANIZATION, LABELNO, COPYRIGHT, COMMENT)
-// запрашиваются жестко, независимо от выбора пользователя.
-    // --- Вспомогательные методы выбора ---
-*/
+    // --- Вспомогательные методы выбора (остались без изменений) ---
+
     private AiProvider selectProvider(List<AiProvider> providers) {
         System.out.println("\nДоступные провайдеры:");
         for (int i = 0; i < providers.size(); i++) {

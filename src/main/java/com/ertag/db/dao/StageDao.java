@@ -1,8 +1,14 @@
 package com.ertag.db.dao;
 
 import com.ertag.model.Stage;
-import java.sql.*;
-import java.util.ArrayList;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
+import org.springframework.stereotype.Repository;
+
+import java.sql.PreparedStatement;
+import java.sql.Statement;
 import java.util.List;
 
 /**
@@ -10,60 +16,54 @@ import java.util.List;
  *
  * @author alex.garag
  * @version 1.0
- * @since 2026-11-19
+ * @since 2026-11-20
  */
-public class StageDao extends BaseDao {
+@Repository
+public class StageDao {
 
-    public List<Stage> getAll() throws SQLException {
-        List<Stage> stages = new ArrayList<>();
+    private final JdbcTemplate jdbcTemplate;
+
+    public StageDao(JdbcTemplate jdbcTemplate) {
+        this.jdbcTemplate = jdbcTemplate;
+    }
+
+    private static final RowMapper<Stage> STAGE_ROW_MAPPER = (rs, rowNum) -> {
+        Stage s = new Stage();
+        s.setId(rs.getLong("id"));
+        s.setName(rs.getString("name"));
+        s.setDescription(rs.getString("description"));
+        return s;
+    };
+
+    public List<Stage> getAll() {
         String sql = "SELECT * FROM stage ORDER BY id";
-
-        try (Connection conn = getConnection();
-             Statement stmt = conn.createStatement();
-             ResultSet rs = stmt.executeQuery(sql)) {
-
-            while (rs.next()) {
-                Stage s = new Stage();
-                s.setId(rs.getLong("id"));
-                s.setName(rs.getString("name"));
-                s.setDescription(rs.getString("description"));
-                stages.add(s);
-            }
-        }
-        return stages;
+        return jdbcTemplate.query(sql, STAGE_ROW_MAPPER);
     }
 
-    public Stage findByName(String name) throws SQLException {
-        String sql = "SELECT * FROM stage WHERE name = ?";
-        try (Connection conn = getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setString(1, name);
-            try (ResultSet rs = pstmt.executeQuery()) {
-                if (rs.next()) {
-                    Stage s = new Stage();
-                    s.setId(rs.getLong("id"));
-                    s.setName(rs.getString("name"));
-                    s.setDescription(rs.getString("description"));
-                    return s;
-                }
-            }
-        }
-        return null;
-    }
-
-    public void save(Stage stage) throws SQLException {
+    public void save(Stage stage) {
         String sql = "INSERT INTO stage (name, description) VALUES (?, ?)";
-        try (Connection conn = getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-            pstmt.setString(1, stage.getName());
-            pstmt.setString(2, stage.getDescription());
-            pstmt.executeUpdate();
 
-            try (ResultSet keys = pstmt.getGeneratedKeys()) {
-                if (keys.next()) {
-                    stage.setId(keys.getLong(1));
-                }
-            }
+        KeyHolder keyHolder = new GeneratedKeyHolder();
+
+        jdbcTemplate.update(connection -> {
+            PreparedStatement ps = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
+            ps.setString(1, stage.getName());
+            ps.setString(2, stage.getDescription());
+            return ps;
+        }, keyHolder);
+
+        if (keyHolder.getKey() != null) {
+            stage.setId(keyHolder.getKey().longValue());
         }
+    }
+
+    public void update(Stage stage) {
+        String sql = "UPDATE stage SET name = ?, description = ? WHERE id = ?";
+        jdbcTemplate.update(sql, stage.getName(), stage.getDescription(), stage.getId());
+    }
+
+    public void delete(long id) {
+        String sql = "DELETE FROM stage WHERE id = ?";
+        jdbcTemplate.update(sql, id);
     }
 }

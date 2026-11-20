@@ -1,31 +1,32 @@
 package com.ertag.db.dao;
 
 import com.ertag.model.AiModel;
-import java.sql.*;
-import java.util.ArrayList;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.stereotype.Repository;
+
 import java.util.List;
 
-public class ModelDao extends BaseDao {
+@Repository
+public class ModelDao {
 
-    public List<AiModel> findByProviderId(long providerId) throws SQLException {
-        List<AiModel> models = new ArrayList<>();
+    private final JdbcTemplate jdbcTemplate;
+
+    public ModelDao(JdbcTemplate jdbcTemplate) {
+        this.jdbcTemplate = jdbcTemplate;
+    }
+
+    private static final RowMapper<AiModel> MODEL_ROW_MAPPER = (rs, rowNum) -> {
+        AiModel model = new AiModel();
+        model.setId(rs.getLong("id"));
+        model.setProviderId(rs.getLong("provider_id"));
+        model.setModelName(rs.getString("model_name"));
+        model.setComment(rs.getString("comment"));
+        return model;
+    };
+
+    public List<AiModel> findByProviderId(long providerId) {
         String sql = "SELECT * FROM model WHERE provider_id = ? ORDER BY id";
-
-        try (Connection conn = getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
-
-            pstmt.setLong(1, providerId);
-            try (ResultSet rs = pstmt.executeQuery()) {
-                while (rs.next()) {
-                    AiModel model = new AiModel();
-                    model.setId(rs.getLong("id"));
-                    model.setProviderId(rs.getLong("provider_id"));
-                    model.setModelName(rs.getString("model_name"));
-                    model.setComment(rs.getString("comment"));
-                    models.add(model);
-                }
-            }
-        }
-        return models;
+        return jdbcTemplate.query(sql, MODEL_ROW_MAPPER, providerId);
     }
 }
