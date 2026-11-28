@@ -1,40 +1,36 @@
-/* Фон всего TabPane */
-.tab-pane {
-    -fx-background-color: #f0f0f0;
-    -fx-tab-min-width: 60px;
-    -fx-tab-max-width: 80px;
+/* Базовые настройки */
+.root {
+    -fx-font-family: "Segoe UI", Arial, sans-serif;
+    -fx-font-size: 12px;
 }
 
-/* Убираем лишний фон у верхней панели вкладок, оставляем разделительную линию снизу */
+/* --- НАСТРОЙКА ВКЛАДОК --- */
+
+/* Фон самого контейнера вкладок */
 .tab-pane > .tab-header-area > .tab-header-background {
-    -fx-background-color: transparent;
-    -fx-border-color: transparent transparent #888888 transparent;
+    -fx-background-color: #e0e0e0;
+    -fx-border-color: transparent transparent #999999 transparent;
     -fx-border-width: 0 0 1 0;
 }
 
-/* Неактивная вкладка (серая с четкой рамкой) */
+/* Неактивная вкладка */
 .tab-pane > .tab-header-area > .headers-region > .tab {
     -fx-background-color: #d9d9d9;
     -fx-background-radius: 0;
-    -fx-border-color: #888888;
+    -fx-border-color: #999999;
     -fx-border-width: 1 1 1 1;
-    -fx-padding: 2 8;
-    -fx-pref-width: 80px; /* Жестко задаем ширину */
-    -fx-min-width: 60px;
-    -fx-max-width: 100px;
+    -fx-border-style: solid;
+    -fx-padding: 2 10;
 }
 
-/* Активная вкладка (белая с рамкой) */
+/* Активная вкладка */
 .tab-pane > .tab-header-area > .headers-region > .tab:selected {
     -fx-background-color: #ffffff;
-    -fx-border-color: #888888;
-    -fx-border-width: 1 1 0 1;
-    -fx-border-style: solid;
-    -fx-border-insets: 0;
-    -fx-background-insets: 0;
+    -fx-border-color: #999999;
+    -fx-border-width: 1 1 0 1; /* Нижнюю границу убираем, чтобы сливалась с контентом */
 }
 
-/* Текст внутри вкладок */
+/* Текст вкладок */
 .tab-pane > .tab-header-area > .headers-region > .tab .tab-label {
     -fx-text-fill: #333333;
 }
@@ -43,7 +39,19 @@
     -fx-text-fill: #000000;
 }
 
-/* Убираем синюю подсветку фокуса */
+/* Убираем синюю рамку фокуса */
 .tab-pane > .tab-header-area > .headers-region > .tab:selected .focus-indicator {
     -fx-border-color: transparent;
+}
+
+/* Настройки для таблицы */
+.table-view .column-header {
+    -fx-background-color: #e0e0e0;
+    -fx-border-color: #cccccc;
+    -fx-border-width: 0 1 1 0;
+}
+
+.table-view .column-header .label {
+    -fx-text-fill: #333333;
+    -fx-font-weight: bold;
 }

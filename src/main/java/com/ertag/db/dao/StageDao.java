@@ -66,4 +66,13 @@ public class StageDao {
         String sql = "DELETE FROM stage WHERE id = ?";
         jdbcTemplate.update(sql, id);
     }
+
+    /**
+     * Проверяет, есть ли записи в таблице square, ссылающиеся на этот этап.
+     */
+    public boolean isUsedInSquares(long stageId) {
+        String sql = "SELECT COUNT(*) FROM square WHERE processing_stage_id = ?";
+        Integer count = jdbcTemplate.queryForObject(sql, Integer.class, stageId);
+        return count != null && count > 0;
+    }
 }

@@ -55,7 +55,7 @@ public class JavaFxApplication extends Application {
         }
 
         Scene scene = new Scene(root, width, height);
-        primaryStage.setTitle("ErTag - Справочник этапов");
+        primaryStage.setTitle("ErTag - Справочник \"Этапов обработки треков\"");
         primaryStage.setScene(scene);
 
         if (x != -1 && y != -1) {
@@ -63,14 +63,13 @@ public class JavaFxApplication extends Application {
             primaryStage.setY(y);
         }
 
-        primaryStage.setOnCloseRequest(event -> {
+        // ИСПОЛЬЗУЕМ setOnHidden, а не setOnCloseRequest!
+        primaryStage.setOnHidden(event -> {
             try {
-                // Создаем директорию, если ее нет
                 if (!Files.exists(CONFIG_DIR)) {
                     Files.createDirectories(CONFIG_DIR);
                 }
 
-                // Загружаем старые настройки, чтобы не стереть другие окна
                 Properties saveProps = new Properties();
                 if (Files.exists(CONFIG_FILE)) {
                     try (InputStream in = Files.newInputStream(CONFIG_FILE)) {
@@ -78,13 +77,11 @@ public class JavaFxApplication extends Application {
                     }
                 }
 
-                // Обновляем только настройки этого окна
                 saveProps.setProperty(prefix + "width", String.valueOf(primaryStage.getWidth()));
                 saveProps.setProperty(prefix + "height", String.valueOf(primaryStage.getHeight()));
                 saveProps.setProperty(prefix + "x", String.valueOf(primaryStage.getX()));
                 saveProps.setProperty(prefix + "y", String.valueOf(primaryStage.getY()));
 
-                // Сохраняем обратно
                 try (OutputStream output = Files.newOutputStream(CONFIG_FILE)) {
                     saveProps.store(output, "ErTag Window Settings");
                 }
@@ -99,9 +96,9 @@ public class JavaFxApplication extends Application {
 
         primaryStage.show();
     }
-
+// TODO  задать миинимальные высоту и ширину
     @Override
     public void stop() {
-        // Контекст закрывается в OnCloseRequest
+        // Контекст закрывается в OnHidden
     }
 }

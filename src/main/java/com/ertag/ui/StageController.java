@@ -10,13 +10,8 @@ import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.VBox;
 import org.springframework.stereotype.Component;
 
-/**
- * Контроллер для окна справочника этапов.
- *
- * @author alex.garag
- * @version 1.0
- * @since 2026-11-20
- */
+import java.util.Optional;
+
 @Component
 public class StageController {
 
@@ -61,10 +56,16 @@ public class StageController {
             }
         });
 
-        // Слушаем переключение вкладок
         tabPane.getSelectionModel().selectedItemProperty().addListener((obs, oldTab, newTab) -> {
             boolean isListTab = newTab.equals(listTab);
             btnWindowCancel.setDisable(!isListTab);
+            if (isListTab) {
+                stageTable.requestFocus();
+                if (selectedStage != null) {
+                    stageTable.getSelectionModel().select(selectedStage);
+                    stageTable.getFocusModel().focus(stageTable.getSelectionModel().getSelectedIndex());
+                }
+            }
         });
 
         loadData();
@@ -91,7 +92,6 @@ public class StageController {
 
         viewBox.setVisible(!editable);
         viewBox.setManaged(!editable);
-
         editBox.setVisible(editable);
         editBox.setManaged(editable);
 
@@ -105,8 +105,6 @@ public class StageController {
             case "EDIT" -> detailTab.setText("Редактирование");
             case "NEW" -> detailTab.setText("Новый");
         }
-
-        // Принудительно блокируем кнопку при переходе на вкладку редактирования
         btnWindowCancel.setDisable(true);
     }
 
@@ -125,6 +123,8 @@ public class StageController {
             showAlert("Внимание", "Выберите этап для редактирования.");
             return;
         }
+        fieldName.setText(selectedStage.getName());
+        fieldDescription.setText(selectedStage.getDescription() != null ? selectedStage.getDescription() : "");
         setMode("EDIT");
         fieldName.requestFocus();
     }
@@ -161,17 +161,14 @@ public class StageController {
                 }
             }
         }
-        // После сохранения возвращаемся в режим просмотра и разблокируем кнопку окна
         tabPane.getSelectionModel().select(listTab);
         btnWindowCancel.setDisable(false);
     }
 
     @FXML
     private void handleCancelEdit() {
+        tabPane.getSelectionModel().select(listTab);
         setMode("VIEW");
-        if (selectedStage != null) {
-            updateView(selectedStage);
-        }
     }
 
     @FXML
@@ -180,7 +177,37 @@ public class StageController {
             showAlert("Внимание", "Выберите этап для удаления.");
             return;
         }
-        System.out.println("Удаление этапа: " + selectedStage.getName());
+        try {
+            if (stageDao.isUsedInSquares(selectedStage.getId())) {
+                showAlert("Отказ", "Невозможно удалить этап '" + selectedStage.getName() + "', так как он используется.");
+                return;
+            }
+        } catch (Exception e) {
+            showAlert("Ошибка", "Ошибка при проверке связей: " + e.getMessage());
+            return;
+        }
+
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
+        confirm.setTitle("Подтверждение");
+        confirm.setHeaderText("Удаление этапа");
+        confirm.setContentText("Вы уверены, что хотите удалить этап: " + selectedStage.getName() + "?");
+
+        Optional<ButtonType> result = confirm.showAndWait();
+        if (result.isPresent() && result.get() == ButtonType.OK) {
+            try {
+                stageDao.delete(selectedStage.getId());
+                loadData();
+                setMode("VIEW");
+                if (!stageTable.getItems().isEmpty()) {
+                    stageTable.getSelectionModel().selectFirst();
+                } else {
+                    labelName.setText("");
+                    labelDescription.setText("");
+                }
+            } catch (Exception e) {
+                showAlert("Ошибка", "Не удалось удалить этап: " + e.getMessage());
+            }
+        }
     }
 
     @FXML
