@@ -1,32 +1,29 @@
 package com.ertag.model;
+import java.time.LocalDateTime;
 
 /**
- * Модель записи в таблице square (доска исполнителей).
+ * DAO для работы с таблицей square_directory.
  *
  * @author alex.garag
  * @version 1.0
- * @since 2026-11-19
+ * @since 2026-12-08
  */
+
 public class Square {
     private long id;
-    private String artistName;
-    private String comment;
-    private Long processingStageId; // ID из таблицы stage
+    private String name;
+    private String description;
+    private LocalDateTime createdAt;
 
     public long getId() { return id; }
     public void setId(long id) { this.id = id; }
-
-    public String getArtistName() { return artistName; }
-    public void setArtistName(String artistName) { this.artistName = artistName; }
-
-    public String getComment() { return comment; }
-    public void setComment(String comment) { this.comment = comment; }
-
-    public Long getProcessingStageId() { return processingStageId; }
-    public void setProcessingStageId(Long processingStageId) { this.processingStageId = processingStageId; }
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+    public String getDescription() { return description; }
+    public void setDescription(String description) { this.description = description; }
+    public LocalDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 
     @Override
-    public String toString() {
-        return artistName + (comment != null ? " (" + comment + ")" : "");
-    }
+    public String toString() { return name; }
 }
