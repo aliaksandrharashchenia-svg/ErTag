@@ -30,18 +30,12 @@ public class FounderSquare {
         StageDao stageRefDao = context.getBean(StageDao.class);
         JdbcTemplate jdbcTemplate = context.getBean(JdbcTemplate.class);
 
-        Scanner scanner = new Scanner(System.in);
+        // 1. Спрашиваем данные у пользователя (один раз!)
+        UserInput input = askUserInput();
+        List<String> prefixes = input.prefixes;
+        List<String> suffixes = input.suffixes;
 
-        System.out.print("Введите путь к директории: ");
-        String folderPath = scanner.nextLine().trim();
-
-        System.out.print("Введите префиксы (через запятую или пробел): ");
-        List<String> prefixes = parseTokens(scanner.nextLine());
-
-        System.out.print("Введите суффиксы (через запятую или пробел): ");
-        List<String> suffixes = parseTokens(scanner.nextLine());
-
-        File root = new File(folderPath);
+        File root = new File(input.folderPath);
         if (!root.exists() || !root.isDirectory()) {
             System.out.println("Ошибка: путь не является директорией.");
             context.close();
@@ -58,7 +52,7 @@ public class FounderSquare {
         int count = 0;
         for (File subfolder : subfolders) {
             String rawName = subfolder.getName();
-            String cleanName = cleanName(rawName, prefixes, suffixes);
+            String cleanName = cleanName(rawName, input.prefixes, input.suffixes);
 
             if (cleanName.isEmpty()) {
                 continue;
@@ -71,7 +65,7 @@ public class FounderSquare {
             square.setId(squareId);
             square.setName(cleanName);
             square.setDescription("Создано из папки: " + rawName);
-            squareDao.save(square); // save теперь использует переданный id
+            squareDao.save(square);
 
             // 2. Генерируем ID для square_directory
             Long dirId = jdbcTemplate.queryForObject("SELECT COALESCE(MAX(id), 0) + 1 FROM square_directory", Long.class);
@@ -80,13 +74,15 @@ public class FounderSquare {
             dir.setId(dirId);
             dir.setSquareId(squareId);
             dir.setName(rawName);
-            dir.setDescription("Префиксы: " + prefixes + ", Суффиксы: " + suffixes);
+            dir.setDescription("Префиксы: " + input.prefixes + ", Суффиксы: " + input.suffixes);
             directoryDao.save(dir);
 
-            // 3. Сохраняем этапы (если префикс "^")
-            if (prefixes.contains("^")) {
+            // 3. Назначаем этапы
+            if (input.prefixes.contains("^")) {
                 saveStage(stageRefDao, stageDao, jdbcTemplate, squareId, "FLAC");
                 saveStage(stageRefDao, stageDao, jdbcTemplate, squareId, "MP3");
+            } else if (!input.prefixes.isEmpty()) {
+                saveStage(stageRefDao, stageDao, jdbcTemplate, squareId, "FLAC");
             }
 
             count++;
@@ -95,7 +91,6 @@ public class FounderSquare {
 
         System.out.println("\nВсего обработано папок: " + count);
         context.close();
-        scanner.close();
     }
 
     private static List<String> parseTokens(String input) {
@@ -145,5 +140,35 @@ public class FounderSquare {
         } catch (Exception e) {
             System.err.println("  [ERROR] Не удалось сохранить этап " + stageName + ": " + e.getMessage());
         }
+    }
+
+    // Вспомогательный класс для хранения введенных данных
+    private static class UserInput {
+        String folderPath;
+        List<String> prefixes;
+        List<String> suffixes;
+
+        UserInput(String folderPath, List<String> prefixes, List<String> suffixes) {
+            this.folderPath = folderPath;
+            this.prefixes = prefixes;
+            this.suffixes = suffixes;
+        }
+    }
+
+    // Метод для запроса данных у пользователя
+    private static UserInput askUserInput() {
+        Scanner scanner = new Scanner(System.in);
+
+        System.out.print("Введите путь к директории: ");
+        String folderPath = scanner.nextLine().trim();
+
+        System.out.print("Введите префиксы (через запятую или пробел): ");
+        List<String> prefixes = parseTokens(scanner.nextLine());
+
+        System.out.print("Введите суффиксы (через запятую или пробел): ");
+        List<String> suffixes = parseTokens(scanner.nextLine());
+
+        scanner.close();
+        return new UserInput(folderPath, prefixes, suffixes);
     }
 }
