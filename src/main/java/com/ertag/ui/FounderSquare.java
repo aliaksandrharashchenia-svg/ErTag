@@ -7,6 +7,7 @@ import com.ertag.db.dao.SquareStageDao;
 import com.ertag.model.Square;
 import com.ertag.model.SquareDirectory;
 import com.ertag.model.SquareStage;
+import com.ertag.service.LogService;
 import org.springframework.boot.SpringApplication;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -19,11 +20,8 @@ import java.util.Scanner;
 
 /**
  * Сканирует директорию с папками исполнителей и заполняет таблицы:
- * square (исполнители),
- * square_directory (директории),
- * square_stage (этапы обработки).
- *
- * Разделитель — '~'.
+ * square (исполнители), square_directory (директории),
+ * square_stage (этапы обработки). Разделитель — '~'.
  *
  * @author alex.garag
  * @version 1.0
@@ -48,15 +46,20 @@ public class FounderSquare {
     public static void main(String[] args) {
         ConfigurableApplicationContext context = SpringApplication.run(ErTagApplication.class, args);
 
+        LogService log = context.getBean(LogService.class);
         SquareDao squareDao = context.getBean(SquareDao.class);
         SquareDirectoryDao directoryDao = context.getBean(SquareDirectoryDao.class);
         SquareStageDao stageDao = context.getBean(SquareStageDao.class);
         JdbcTemplate jdbcTemplate = context.getBean(JdbcTemplate.class);
 
+        String className = "FounderSquare";
+        String description = "поиск исполнителей";
+        log.startMethod(className, description);
+
         List<StageRule> rules = loadRules(jdbcTemplate);
 
         if (rules.isEmpty()) {
-            System.out.println("Ошибка: в таблице stage_prf_sff нет активных записей.");
+            log.warning("В таблице stage_prf_sff нет активных записей.");
             context.close();
             return;
         }
@@ -67,15 +70,17 @@ public class FounderSquare {
 
         File root = new File(folderPath);
         if (!root.exists() || !root.isDirectory()) {
-            System.out.println("Ошибка: указанный путь не является директорией.");
+            log.warning("Указанный путь не является директорией: " + folderPath);
             context.close();
             scanner.close();
             return;
         }
 
+        log.info("Целевая директория: " + folderPath);
+
         File[] subfolders = root.listFiles(File::isDirectory);
         if (subfolders == null) {
-            System.out.println("Нет доступа к директории.");
+            log.warning("Нет доступа к директории: " + folderPath);
             context.close();
             scanner.close();
             return;
@@ -121,7 +126,7 @@ public class FounderSquare {
 
             SquareDirectory dir = new SquareDirectory();
             dir.setSquareId(squareId);
-            dir.setName(subfolder.getAbsolutePath()); // <-- полный путь
+            dir.setName(subfolder.getAbsolutePath());
             dir.setDescription("Правило: " + rule.stageName + " (prefix=" + rule.prefix + ", suffix=" + rule.suffix + ")");
             directoryDao.save(dir);
 
@@ -133,19 +138,20 @@ public class FounderSquare {
             stageDao.save(ss);
 
             count++;
-            System.out.println("  [OK] " + artistName + " (id=" + squareId + ", этап=" + rule.stageName + ")");
+            log.debug("  [OK] " + artistName + " (id=" + squareId + ", этап=" + rule.stageName + ")");
         }
 
         if (!errors.isEmpty()) {
-            System.out.println("\n--- ОШИБКИ ОБРАБОТКИ ---");
+            log.info("--- ОШИБКИ ОБРАБОТКИ ---");
             for (String error : errors) {
-                System.out.println("  [ERROR] " + error);
+                log.warning("  " + error);
             }
         }
 
-        System.out.println("\nВсего обработано папок: " + count);
-        System.out.println("Ошибок: " + errors.size());
+        log.info("Ошибок: " + errors.size());
+        log.info("Всего обработано папок: " + count);
 
+        log.endMethod(className, description);
         context.close();
         scanner.close();
     }
