@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
  *
  * @author alex.garag
  * @version 1.0
- * @since 2026-12-08
+ * @since 2026-12-12
  */
 
 public class SquareDirectory {
@@ -16,8 +16,8 @@ public class SquareDirectory {
     private String name;
     private String description;
     private LocalDateTime createdAt;
+    private LocalDateTime closedAt;
 
-    // Геттеры и сеттеры...
     public long getId() { return id; }
     public void setId(long id) { this.id = id; }
     public long getSquareId() { return squareId; }
@@ -28,4 +28,6 @@ public class SquareDirectory {
     public void setDescription(String description) { this.description = description; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+    public LocalDateTime getClosedAt() { return closedAt; }
+    public void setClosedAt(LocalDateTime closedAt) { this.closedAt = closedAt; }
 }

@@ -32,7 +32,7 @@ public class SquareDirectoryDao {
     }
 
     public void save(SquareDirectory dir) {
-        String sql = "INSERT INTO square_directory (id, square_id, name, description) VALUES (?, ?, ?, ?)";
-        jdbcTemplate.update(sql, dir.getId(), dir.getSquareId(), dir.getName(), dir.getDescription());
+        String sql = "INSERT INTO square_directory (square_id, name, description) VALUES (?, ?, ?)";
+        jdbcTemplate.update(sql, dir.getSquareId(), dir.getName(), dir.getDescription());
     }
 }

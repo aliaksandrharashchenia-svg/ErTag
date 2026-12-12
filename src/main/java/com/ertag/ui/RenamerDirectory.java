@@ -12,7 +12,7 @@ import java.util.Scanner;
 
 /**
  * Переименовывает папки в указанной директории согласно этапам обработки.
- * Использует таблицы stage и stage_prf_sff.
+ * Использует таблицы stage и stage_prf_sff. Разделитель — '~'.
  *
  * @author alex.garag
  * @version 1.0
@@ -24,7 +24,6 @@ public class RenamerDirectory {
         ConfigurableApplicationContext context = SpringApplication.run(ErTagApplication.class, args);
         JdbcTemplate jdbcTemplate = context.getBean(JdbcTemplate.class);
 
-        // Получаем префиксы и суффиксы для FLAC и WORK
         String[] flac = getPrefixSuffix(jdbcTemplate, "FLAC");
         if (flac == null) {
             System.out.println("Ошибка: нет активной записи в stage_prf_sff для этапа FLAC.");
@@ -43,7 +42,7 @@ public class RenamerDirectory {
         String flacSuffix = flac[1];
         String workPrefix = work[0];
         String workSuffix = work[1];
-
+// todo брать константы этапов
         System.out.println("FLAC: prefix=" + flacPrefix + ", suffix=" + flacSuffix);
         System.out.println("WORK: prefix=" + workPrefix + ", suffix=" + workSuffix);
 
@@ -111,10 +110,6 @@ public class RenamerDirectory {
         scanner.close();
     }
 
-    /**
-     * Возвращает массив [prefix, suffix] для активной записи этапа.
-     * Если активной записи нет — возвращает null.
-     */
     private static String[] getPrefixSuffix(JdbcTemplate jdbcTemplate, String stageName) {
         String sql = "SELECT sps.prefix, sps.suffix " +
                 "FROM stage_prf_sff sps " +
@@ -134,11 +129,11 @@ public class RenamerDirectory {
     private static String buildName(String prefix, String body, String suffix) {
         StringBuilder sb = new StringBuilder();
         if (prefix != null && !prefix.isBlank()) {
-            sb.append(prefix.trim()).append("_");
+            sb.append(prefix.trim()).append("~");
         }
         sb.append(body);
         if (suffix != null && !suffix.isBlank()) {
-            sb.append("_").append(suffix.trim());
+            sb.append("~").append(suffix.trim());
         }
         return sb.toString();
     }

@@ -4,22 +4,46 @@ import com.ertag.ErTagApplication;
 import com.ertag.db.dao.SquareDao;
 import com.ertag.db.dao.SquareDirectoryDao;
 import com.ertag.db.dao.SquareStageDao;
-import com.ertag.db.dao.StageDao;
 import com.ertag.model.Square;
 import com.ertag.model.SquareDirectory;
 import com.ertag.model.SquareStage;
-import com.ertag.model.Stage;
 import org.springframework.boot.SpringApplication;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.io.File;
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Scanner;
-import java.util.stream.Collectors;
 
+/**
+ * Сканирует директорию с папками исполнителей и заполняет таблицы:
+ * square (исполнители),
+ * square_directory (директории),
+ * square_stage (этапы обработки).
+ *
+ * Разделитель — '~'.
+ *
+ * @author alex.garag
+ * @version 1.0
+ * @since 2026-12-12
+ */
 public class FounderSquare {
+
+    private static class StageRule {
+        long stageId;
+        String prefix;
+        String suffix;
+        String stageName;
+
+        StageRule(long stageId, String prefix, String suffix, String stageName) {
+            this.stageId = stageId;
+            this.prefix = prefix;
+            this.suffix = suffix;
+            this.stageName = stageName;
+        }
+    }
 
     public static void main(String[] args) {
         ConfigurableApplicationContext context = SpringApplication.run(ErTagApplication.class, args);
@@ -27,18 +51,25 @@ public class FounderSquare {
         SquareDao squareDao = context.getBean(SquareDao.class);
         SquareDirectoryDao directoryDao = context.getBean(SquareDirectoryDao.class);
         SquareStageDao stageDao = context.getBean(SquareStageDao.class);
-        StageDao stageRefDao = context.getBean(StageDao.class);
         JdbcTemplate jdbcTemplate = context.getBean(JdbcTemplate.class);
 
-        // 1. Спрашиваем данные у пользователя (один раз!)
-        UserInput input = askUserInput();
-        List<String> prefixes = input.prefixes;
-        List<String> suffixes = input.suffixes;
+        List<StageRule> rules = loadRules(jdbcTemplate);
 
-        File root = new File(input.folderPath);
-        if (!root.exists() || !root.isDirectory()) {
-            System.out.println("Ошибка: путь не является директорией.");
+        if (rules.isEmpty()) {
+            System.out.println("Ошибка: в таблице stage_prf_sff нет активных записей.");
             context.close();
+            return;
+        }
+
+        Scanner scanner = new Scanner(System.in);
+        System.out.print("Введите путь к директории с папками исполнителей: ");
+        String folderPath = scanner.nextLine().trim();
+
+        File root = new File(folderPath);
+        if (!root.exists() || !root.isDirectory()) {
+            System.out.println("Ошибка: указанный путь не является директорией.");
+            context.close();
+            scanner.close();
             return;
         }
 
@@ -46,129 +77,120 @@ public class FounderSquare {
         if (subfolders == null) {
             System.out.println("Нет доступа к директории.");
             context.close();
+            scanner.close();
             return;
         }
 
         int count = 0;
-        for (File subfolder : subfolders) {
-            String rawName = subfolder.getName();
-            String cleanName = cleanName(rawName, input.prefixes, input.suffixes);
+        List<String> errors = new ArrayList<>();
 
-            if (cleanName.isEmpty()) {
+        for (File subfolder : subfolders) {
+            String folderName = subfolder.getName().trim();
+            if (folderName.isEmpty()) {
                 continue;
             }
 
-            // 1. Генерируем ID для square
-            Long squareId = jdbcTemplate.queryForObject("SELECT COALESCE(MAX(id), 0) + 1 FROM square", Long.class);
+            List<StageRule> matches = findMatches(rules, folderName);
 
-            Square square = new Square();
-            square.setId(squareId);
-            square.setName(cleanName);
-            square.setDescription("Создано из папки: " + rawName);
-            squareDao.save(square);
-
-            // 2. Генерируем ID для square_directory
-            Long dirId = jdbcTemplate.queryForObject("SELECT COALESCE(MAX(id), 0) + 1 FROM square_directory", Long.class);
-
-            SquareDirectory dir = new SquareDirectory();
-            dir.setId(dirId);
-            dir.setSquareId(squareId);
-            dir.setName(rawName);
-            dir.setDescription("Префиксы: " + input.prefixes + ", Суффиксы: " + input.suffixes);
-            directoryDao.save(dir);
-
-            // 3. Назначаем этапы
-            if (input.prefixes.contains("^")) {
-                saveStage(stageRefDao, stageDao, jdbcTemplate, squareId, "FLAC");
-                saveStage(stageRefDao, stageDao, jdbcTemplate, squareId, "MP3");
-            } else if (!input.prefixes.isEmpty()) {
-                saveStage(stageRefDao, stageDao, jdbcTemplate, squareId, "FLAC");
+            if (matches.isEmpty()) {
+                errors.add("Папка '" + folderName + "': не найден подходящий префикс/суффикс.");
+                continue;
             }
 
+            if (matches.size() > 1) {
+                errors.add("Папка '" + folderName + "': неоднозначность (найдено " + matches.size() + " правил).");
+                continue;
+            }
+
+            StageRule rule = matches.get(0);
+            String artistName = cleanName(folderName, rule.prefix, rule.suffix);
+
+            if (artistName.isEmpty()) {
+                errors.add("Папка '" + folderName + "': имя исполнителя пустое после очистки.");
+                continue;
+            }
+
+            Square square = new Square();
+            square.setName(artistName);
+            square.setDescription("Создано из папки: " + folderName);
+            squareDao.save(square);
+
+            Long squareId = jdbcTemplate.queryForObject(
+                    "SELECT id FROM square WHERE name = ? ORDER BY id DESC LIMIT 1",
+                    Long.class, artistName);
+
+            SquareDirectory dir = new SquareDirectory();
+            dir.setSquareId(squareId);
+            dir.setName(subfolder.getAbsolutePath()); // <-- полный путь
+            dir.setDescription("Правило: " + rule.stageName + " (prefix=" + rule.prefix + ", suffix=" + rule.suffix + ")");
+            directoryDao.save(dir);
+
+            SquareStage ss = new SquareStage();
+            ss.setSquareId(squareId);
+            ss.setStageId(rule.stageId);
+            ss.setName(rule.stageName);
+            ss.setDescription("Автоматически создано по правилу папки");
+            stageDao.save(ss);
+
             count++;
-            System.out.println("  [OK] " + cleanName + " (id=" + squareId + ")");
+            System.out.println("  [OK] " + artistName + " (id=" + squareId + ", этап=" + rule.stageName + ")");
+        }
+
+        if (!errors.isEmpty()) {
+            System.out.println("\n--- ОШИБКИ ОБРАБОТКИ ---");
+            for (String error : errors) {
+                System.out.println("  [ERROR] " + error);
+            }
         }
 
         System.out.println("\nВсего обработано папок: " + count);
+        System.out.println("Ошибок: " + errors.size());
+
         context.close();
+        scanner.close();
     }
 
-    private static List<String> parseTokens(String input) {
-        if (input == null || input.isBlank()) return List.of();
-        return Arrays.stream(input.split("[,\\s]+"))
-                .map(String::trim)
-                .filter(s -> !s.isEmpty())
-                .collect(Collectors.toList());
+    private static List<StageRule> loadRules(JdbcTemplate jdbcTemplate) {
+        String sql = "SELECT sps.stage_id, sps.prefix, sps.suffix, s.name AS stage_name " +
+                "FROM stage_prf_sff sps " +
+                "JOIN stage s ON s.id = sps.stage_id " +
+                "WHERE sps.closed_at IS NULL";
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql);
+        List<StageRule> rules = new ArrayList<>();
+        for (Map<String, Object> row : rows) {
+            long stageId = ((Number) row.get("stage_id")).longValue();
+            String prefix = (String) row.get("prefix");
+            String suffix = (String) row.get("suffix");
+            String stageName = (String) row.get("stage_name");
+            rules.add(new StageRule(stageId, prefix, suffix, stageName));
+        }
+        return rules;
     }
 
-    private static String cleanName(String name, List<String> prefixes, List<String> suffixes) {
-        String result = name;
-        for (String prefix : prefixes) {
-            if (result.startsWith(prefix)) {
-                result = result.substring(prefix.length()).trim();
+    private static List<StageRule> findMatches(List<StageRule> rules, String folderName) {
+        List<StageRule> matches = new ArrayList<>();
+        for (StageRule rule : rules) {
+            if (matchesRule(folderName, rule)) {
+                matches.add(rule);
             }
         }
-        for (String suffix : suffixes) {
-            if (result.endsWith(suffix)) {
-                result = result.substring(0, result.length() - suffix.length()).trim();
-            }
+        return matches;
+    }
+
+    private static boolean matchesRule(String folderName, StageRule rule) {
+        boolean prefixOk = rule.prefix == null || rule.prefix.isBlank() || folderName.startsWith(rule.prefix + "~");
+        boolean suffixOk = rule.suffix == null || rule.suffix.isBlank() || folderName.endsWith("~" + rule.suffix);
+        return prefixOk && suffixOk;
+    }
+
+    private static String cleanName(String folderName, String prefix, String suffix) {
+        String result = folderName;
+        if (prefix != null && !prefix.isBlank() && result.startsWith(prefix + "~")) {
+            result = result.substring(prefix.length() + 1).trim();
+        }
+        if (suffix != null && !suffix.isBlank() && result.endsWith("~" + suffix)) {
+            result = result.substring(0, result.length() - suffix.length() - 1).trim();
         }
         return result;
-    }
-
-    private static void saveStage(StageDao stageRefDao, SquareStageDao stageDao, JdbcTemplate jdbcTemplate, long squareId, String stageName) {
-        try {
-            List<Stage> stages = stageRefDao.getAll();
-            Stage target = stages.stream()
-                    .filter(s -> s.getName().equalsIgnoreCase(stageName))
-                    .findFirst()
-                    .orElse(null);
-
-            if (target != null) {
-                Long ssId = jdbcTemplate.queryForObject("SELECT COALESCE(MAX(id), 0) + 1 FROM square_stage", Long.class);
-
-                SquareStage ss = new SquareStage();
-                ss.setId(ssId);
-                ss.setSquareId(squareId);
-                ss.setStageId(target.getId());
-                ss.setName(stageName);
-                ss.setDescription("Автоматически создано для префикса ^");
-                stageDao.save(ss);
-            } else {
-                System.err.println("  [WARN] Этап '" + stageName + "' не найден в справочнике stage.");
-            }
-        } catch (Exception e) {
-            System.err.println("  [ERROR] Не удалось сохранить этап " + stageName + ": " + e.getMessage());
-        }
-    }
-
-    // Вспомогательный класс для хранения введенных данных
-    private static class UserInput {
-        String folderPath;
-        List<String> prefixes;
-        List<String> suffixes;
-
-        UserInput(String folderPath, List<String> prefixes, List<String> suffixes) {
-            this.folderPath = folderPath;
-            this.prefixes = prefixes;
-            this.suffixes = suffixes;
-        }
-    }
-
-    // Метод для запроса данных у пользователя
-    private static UserInput askUserInput() {
-        Scanner scanner = new Scanner(System.in);
-
-        System.out.print("Введите путь к директории: ");
-        String folderPath = scanner.nextLine().trim();
-
-        System.out.print("Введите префиксы (через запятую или пробел): ");
-        List<String> prefixes = parseTokens(scanner.nextLine());
-
-        System.out.print("Введите суффиксы (через запятую или пробел): ");
-        List<String> suffixes = parseTokens(scanner.nextLine());
-
-        scanner.close();
-        return new UserInput(folderPath, prefixes, suffixes);
     }
 }
