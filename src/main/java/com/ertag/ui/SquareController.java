@@ -1,75 +1,73 @@
 package com.ertag.ui;
 
+import com.ertag.db.dao.SquareDao;
+import com.ertag.model.Square;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
-import javafx.scene.layout.HBox;
+import javafx.scene.control.cell.PropertyValueFactory;
+import javafx.scene.layout.VBox;
 import org.springframework.stereotype.Component;
+
+import java.util.List;
 
 /**
  * Контроллер для окна исполнителей (square).
  *
  * @author alex.garag
  * @version 1.0
- * @since 2026-12-15
+ * @since 2026-12-17
  */
 @Component
 public class SquareController {
 
-    @FXML private Button btnHideMenu;
-    @FXML private Button btnHideToolbar;
-    @FXML private HBox menuBar;
-    @FXML private HBox toolBar;
-    @FXML private Button btnNew;
-    @FXML private Button btnEdit;
-    @FXML private Button btnDetail;
-    @FXML private Button btnDelete;
-    @FXML private TextField searchField;
-    @FXML private Button btnFind;
-    @FXML private TabPane tabPane;
-    @FXML private Tab tabArtist;
-    @FXML private Tab tabDetail;
-    @FXML private TableView<?> squareTable;
-    @FXML private TableColumn<?, ?> colName;
-    @FXML private TableColumn<?, ?> colCreated;
+    private final SquareDao squareDao;
+
+    @FXML private Button btnShowArtist;
+    @FXML private Button btnShowDetail;
+    @FXML private TableView<Square> squareTable;
+    @FXML private TableColumn<Square, String> colName;
+    @FXML private TableColumn<Square, String> colCreated;
+    @FXML private VBox detailPanel;
     @FXML private Button btnClose;
+
+    public SquareController(SquareDao squareDao) {
+        this.squareDao = squareDao;
+    }
 
     @FXML
     public void initialize() {
-        tabPane.setTabMinWidth(90);
-        tabPane.setTabMaxWidth(90);
-        // Пока пусто, логика будет позже
+        colName.setCellValueFactory(new PropertyValueFactory<>("name"));
+        colCreated.setCellValueFactory(cellData -> {
+            Square s = cellData.getValue();
+            return new javafx.beans.property.SimpleStringProperty(
+                    s.getCreatedAt() != null ? s.getCreatedAt().toString() : "");
+        });
+
+        try {
+            List<Square> squares = squareDao.getAll();
+            ObservableList<Square> data = FXCollections.observableArrayList(squares);
+            squareTable.setItems(data);
+        } catch (Exception e) {
+            System.err.println("Ошибка загрузки исполнителей: " + e.getMessage());
+        }
     }
 
     @FXML
-    private void handleHideMenu() {
-        menuBar.setVisible(!menuBar.isVisible());
-        menuBar.setManaged(!menuBar.isManaged());
+    private void handleShowArtist() {
+        squareTable.setVisible(true);
+        detailPanel.setVisible(false);
     }
 
     @FXML
-    private void handleHideToolbar() {
-        toolBar.setVisible(!toolBar.isVisible());
-        toolBar.setManaged(!toolBar.isManaged());
+    private void handleShowDetail() {
+        squareTable.setVisible(false);
+        detailPanel.setVisible(true);
     }
 
-    @FXML
-    private void handleSettings() {
-        // Заглушка
-        System.out.println("Настройки — пока не реализовано");
-    }
-
-    @FXML
-    private void handleNew() { /* TODO */ }
-    @FXML
-    private void handleEdit() { /* TODO */ }
-    @FXML
-    private void handleDetail() { /* TODO */ }
-    @FXML
-    private void handleDelete() { /* TODO */ }
-    @FXML
-    private void handleFind() { /* TODO */ }
     @FXML
     private void handleClose() {
-        tabPane.getScene().getWindow().hide();
+        btnClose.getScene().getWindow().hide();
     }
 }
