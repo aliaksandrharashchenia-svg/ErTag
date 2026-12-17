@@ -1,0 +1,44 @@
+.icon-btn {
+    -fx-background-color: #e6e6e6;
+    -fx-border-color: #bbbbbb;
+    -fx-border-width: 1;
+    -fx-border-radius: 3;
+    -fx-background-radius: 3;
+    -fx-padding: 0;
+    -fx-cursor: hand;
+    -fx-min-height: 28;
+    -fx-pref-height: 28;
+    -fx-max-height: 28;
+    -fx-min-width: 28;
+    -fx-pref-width: 28;
+    -fx-max-width: 28;
+    -fx-alignment: CENTER;
+}
+
+.menubar {
+    -fx-background-color: #e0e0e0;
+    /* -fx-border-color: #cccccc;  ← убрать */
+    /* -fx-border-width: 0 0 1 0; ← убрать */
+}
+
+.icon-btn SVGPath {
+    -fx-fill: #222222;
+}
+
+/*.tab-pane > .tab-header-area > .headers-region > .tab {*/
+/*    -fx-pref-width: 90px;*/
+/*    -fx-min-width: 90px;*/
+/*    -fx-max-width: 90px;*/
+/*}*/
+
+.search-field {
+    -fx-background-color: #f0f0f0;
+    -fx-border-color: #bbbbbb;
+    -fx-border-width: 1;
+    -fx-border-radius: 3;
+    -fx-background-radius: 3;
+    -fx-padding: 0 6;
+    -fx-min-height: 28;
+    -fx-pref-height: 28;
+    -fx-max-height: 28;
+}

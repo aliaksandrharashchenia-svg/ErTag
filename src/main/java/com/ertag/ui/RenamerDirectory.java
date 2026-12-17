@@ -1,6 +1,7 @@
 package com.ertag.ui;
 
 import com.ertag.ErTagApplication;
+import com.ertag.service.LogService;
 import org.springframework.boot.SpringApplication;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -12,28 +13,39 @@ import java.util.Scanner;
 
 /**
  * Переименовывает папки в указанной директории согласно этапам обработки.
- * Использует таблицы stage и stage_prf_sff. Разделитель — '~'.
+ * ^ ==> flac
+ * _ ==> work
+ * иное ==> work
+ * Использует таблицы stage и stage_prf_sff.
+ * Разделитель — '~'.
+ * Логирование через LogService (режимы debug/work).
  *
  * @author alex.garag
  * @version 1.0
- * @since 2026-12-11
+ * @since 2026-12-13
  */
 public class RenamerDirectory {
 
     public static void main(String[] args) {
         ConfigurableApplicationContext context = SpringApplication.run(ErTagApplication.class, args);
+
+        LogService log = context.getBean(LogService.class);
         JdbcTemplate jdbcTemplate = context.getBean(JdbcTemplate.class);
+
+        String className = "RenamerDirectory";
+        String description = "переименование папок";
+        log.startMethod(className, description);
 
         String[] flac = getPrefixSuffix(jdbcTemplate, "FLAC");
         if (flac == null) {
-            System.out.println("Ошибка: нет активной записи в stage_prf_sff для этапа FLAC.");
+            log.warning("Нет активной записи в stage_prf_sff для этапа FLAC.");
             context.close();
             return;
         }
 
         String[] work = getPrefixSuffix(jdbcTemplate, "WORK");
         if (work == null) {
-            System.out.println("Ошибка: нет активной записи в stage_prf_sff для этапа WORK.");
+            log.warning("Нет активной записи в stage_prf_sff для этапа WORK.");
             context.close();
             return;
         }
@@ -42,9 +54,9 @@ public class RenamerDirectory {
         String flacSuffix = flac[1];
         String workPrefix = work[0];
         String workSuffix = work[1];
-// todo брать константы этапов
-        System.out.println("FLAC: prefix=" + flacPrefix + ", suffix=" + flacSuffix);
-        System.out.println("WORK: prefix=" + workPrefix + ", suffix=" + workSuffix);
+
+        log.debug("FLAC: prefix=" + flacPrefix + ", suffix=" + flacSuffix);
+        log.debug("WORK: prefix=" + workPrefix + ", suffix=" + workSuffix);
 
         Scanner scanner = new Scanner(System.in);
         System.out.print("Введите путь к директории с папками: ");
@@ -52,15 +64,19 @@ public class RenamerDirectory {
 
         File root = new File(folderPath);
         if (!root.exists() || !root.isDirectory()) {
-            System.out.println("Ошибка: указанный путь не является директорией.");
+            log.warning("Указанный путь не является директорией: " + folderPath);
             context.close();
+            scanner.close();
             return;
         }
 
+        log.info("Целевая директория: " + folderPath);
+
         File[] subfolders = root.listFiles(File::isDirectory);
         if (subfolders == null) {
-            System.out.println("Нет доступа к директории.");
+            log.warning("Нет доступа к директории: " + folderPath);
             context.close();
+            scanner.close();
             return;
         }
 
@@ -93,19 +109,21 @@ public class RenamerDirectory {
             if (!newName.equals(subfolder.getName())) {
                 File newFile = new File(root, newName);
                 if (newFile.exists()) {
-                    System.err.println("  [WARN] Файл с именем '" + newName + "' уже существует. Пропуск.");
+                    log.warning("Файл с именем '" + newName + "' уже существует. Пропуск.");
                 } else {
                     if (subfolder.renameTo(newFile)) {
                         count++;
-                        System.out.println("  [OK] " + subfolder.getName() + " -> " + newName);
+                        log.debug("  [OK] " + subfolder.getName() + " -> " + newName);
                     } else {
-                        System.err.println("  [ERROR] Не удалось переименовать " + subfolder.getName());
+                        log.warning("Не удалось переименовать: " + subfolder.getName());
                     }
                 }
             }
         }
 
-        System.out.println("\nВсего переименовано папок: " + count);
+        log.info("Всего переименовано папок: " + count);
+
+        log.endMethod(className, description);
         context.close();
         scanner.close();
     }
