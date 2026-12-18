@@ -25,7 +25,10 @@ public class SquareController {
     private final SquareDao squareDao;
 
     @FXML private Button btnShowArtist;
-    @FXML private Button btnShowDetail;
+    @FXML private Button btnShowStages;
+    @FXML private Button btnShowProviders;
+    @FXML private Button btnShowSettings;
+    @FXML private TextField searchField;
     @FXML private TableView<Square> squareTable;
     @FXML private TableColumn<Square, String> colName;
     @FXML private TableColumn<Square, String> colCreated;
@@ -61,7 +64,19 @@ public class SquareController {
     }
 
     @FXML
-    private void handleShowDetail() {
+    private void handleShowStages() {
+        squareTable.setVisible(false);
+        detailPanel.setVisible(true);
+    }
+
+    @FXML
+    private void handleShowProviders() {
+        squareTable.setVisible(false);
+        detailPanel.setVisible(true);
+    }
+
+    @FXML
+    private void handleShowSettings() {
         squareTable.setVisible(false);
         detailPanel.setVisible(true);
     }

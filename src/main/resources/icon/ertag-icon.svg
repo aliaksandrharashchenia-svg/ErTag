@@ -6,5 +6,5 @@
         </radialGradient>
     </defs>
     <circle cx="128" cy="128" r="120" fill="url(#g)" stroke="#555555" stroke-width="6"/>
-    <text x="115" y="200" font-family="Segoe UI, Arial, sans-serif" font-size="190" font-weight="bold" fill="#000000" text-anchor="middle">Ё</text>
+    <text x="135" y="200" font-family="Segoe UI, Arial, sans-serif" font-size="280" font-weight="bold" fill="#000000" text-anchor="middle">ъ</text>
 </svg>

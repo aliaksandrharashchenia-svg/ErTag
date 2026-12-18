@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.scene.control.*?>
+<?import javafx.scene.image.Image?>
+<?import javafx.scene.image.ImageView?>
 <?import javafx.scene.layout.*?>
 <?import javafx.scene.text.Text?>
 <?import javafx.geometry.Insets?>
@@ -14,53 +16,112 @@
     <!-- Верхняя часть -->
     <top>
         <VBox>
-            <!-- Заголовок ErTag (без иконки) -->
+            <!-- Заголовок ErTag -->
             <HBox alignment="CENTER_LEFT" spacing="10" style="-fx-padding: 8 0 4 8;">
                 <Label text="ErTag" style="-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: #222222;"/>
             </HBox>
 
-            <!-- Две кнопки -->
-            <HBox alignment="CENTER_LEFT" spacing="4" style="-fx-padding: 0 0 4 8;">
-                <Button fx:id="btnShowArtist" text="Исполнители" onAction="#handleShowArtist"/>
-                <Button fx:id="btnShowDetail" text="Подробно" onAction="#handleShowDetail"/>
+            <!-- Рыжая линия под ErTag -->
+            <Region styleClass="orange-line"/>
+
+            <!-- Ряд кнопок -->
+            <HBox alignment="CENTER_LEFT" spacing="4" style="-fx-padding: 4 10 4 10;">
+                <Button fx:id="btnShowArtist" text="Исполнители" onAction="#handleShowArtist"
+                        maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                <Button fx:id="btnShowStages" text="Стейджы" onAction="#handleShowStages"
+                        maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                <Button fx:id="btnShowProviders" text="Провайдеры" onAction="#handleShowProviders"
+                        maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                <Button fx:id="btnShowSettings" text="Настройки" onAction="#handleShowSettings"
+                        maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
             </HBox>
         </VBox>
     </top>
 
-    <!-- Контент: рамка + таблица/заглушка -->
+    <!-- Контент: рамка + кнопки + таблица -->
     <center>
         <StackPane fx:id="contentPane" styleClass="content-pane">
-            <VBox fx:id="artistPanel" spacing="10" alignment="CENTER">
+            <VBox fx:id="artistPanel" spacing="10" alignment="CENTER" translateY="-8">
                 <padding><Insets top="8" right="10" bottom="8" left="10"/></padding>
 
                 <StackPane styleClass="rounded-frame" VBox.vgrow="ALWAYS">
                     <padding><Insets top="10" right="10" bottom="10" left="10"/></padding>
 
-                    <!-- Таблица (для вкладки «Исполнители») -->
-                    <TableView fx:id="squareTable" VBox.vgrow="ALWAYS">
-                        <columnResizePolicy>
-                            <TableView fx:constant="CONSTRAINED_RESIZE_POLICY"/>
-                        </columnResizePolicy>
-                        <columns>
-                            <TableColumn fx:id="colName" text="Имя" prefWidth="300"/>
-                            <TableColumn fx:id="colCreated" text="Создано" prefWidth="200"/>
-                        </columns>
-                    </TableView>
+                    <VBox spacing="4" VBox.vgrow="ALWAYS">
+                        <!-- Панель инструментов: 5 кнопок + поле поиска -->
+                        <HBox alignment="CENTER_RIGHT" spacing="4" translateY="-4">
+                            <Button styleClass="small-square-btn">
+                                <graphic>
+                                    <ImageView fitWidth="16" fitHeight="16" preserveRatio="true">
+                                        <image><Image url="@../icon/new-doc.png"/></image>
+                                    </ImageView>
+                                </graphic>
+                                <tooltip><Tooltip text="Новый"/></tooltip>
+                            </Button>
+                            <Button styleClass="small-square-btn">
+                                <graphic>
+                                    <ImageView fitWidth="16" fitHeight="16" preserveRatio="true">
+                                        <image><Image url="@../icon/view-doc.png"/></image>
+                                    </ImageView>
+                                </graphic>
+                                <tooltip><Tooltip text="Посмотреть"/></tooltip>
+                            </Button>
+                            <Button styleClass="small-square-btn">
+                                <graphic>
+                                    <ImageView fitWidth="16" fitHeight="16" preserveRatio="true">
+                                        <image><Image url="@../icon/edit-doc.png"/></image>
+                                    </ImageView>
+                                </graphic>
+                                <tooltip><Tooltip text="Изменить"/></tooltip>
+                            </Button>
+                            <Button styleClass="small-square-btn">
+                                <graphic>
+                                    <ImageView fitWidth="16" fitHeight="16" preserveRatio="true">
+                                        <image><Image url="@../icon/del-doc.png"/></image>
+                                    </ImageView>
+                                </graphic>
+                                <tooltip><Tooltip text="Удалить"/></tooltip>
+                            </Button>
 
-                    <!-- Заглушка (для вкладки «Подробно») -->
+                            <!-- Поле поиска (левее кнопки Найти) -->
+                            <TextField fx:id="searchField" prefWidth="150" prefHeight="24"
+                                       promptText="Поиск..."/>
+
+                            <Button styleClass="small-square-btn">
+                                <graphic>
+                                    <ImageView fitWidth="16" fitHeight="16" preserveRatio="true">
+                                        <image><Image url="@../icon/find.png"/></image>
+                                    </ImageView>
+                                </graphic>
+                                <tooltip><Tooltip text="Найти"/></tooltip>
+                            </Button>
+                        </HBox>
+
+                        <!-- Таблица -->
+                        <TableView fx:id="squareTable" VBox.vgrow="ALWAYS" translateY="-4">
+                            <columnResizePolicy>
+                                <TableView fx:constant="UNCONSTRAINED_RESIZE_POLICY"/>
+                            </columnResizePolicy>
+                            <columns>
+                                <TableColumn fx:id="colName" text="Имя" prefWidth="300"/>
+                                <TableColumn fx:id="colCreated" text="Создано" prefWidth="200"/>
+                            </columns>
+                        </TableView>
+                    </VBox>
+
                     <VBox fx:id="detailPanel" alignment="CENTER" visible="false">
-                        <Label text="Вкладка «Подробно» пока недоступна." style="-fx-font-size: 14px; -fx-text-fill: #666666;"/>
+                        <Label text="Вкладка «Стейджы» пока недоступна." style="-fx-font-size: 14px; -fx-text-fill: #666666;"/>
                     </VBox>
                 </StackPane>
             </VBox>
         </StackPane>
     </center>
 
-    <!-- Нижняя кнопка -->
+    <!-- Нижняя рыжая полоса с кнопкой Закрыть -->
     <bottom>
-        <HBox alignment="CENTER_RIGHT" styleClass="footer">
+        <HBox alignment="CENTER_RIGHT" styleClass="footer-orange">
             <padding><Insets top="6" right="8" bottom="6" left="8"/></padding>
-            <Button fx:id="btnClose" styleClass="accent-button" onAction="#handleClose" text="Закрыть"/>
+            <Button fx:id="btnClose" styleClass="accent-button" onAction="#handleClose" text="Закрыть" translateX="-2"/>
         </HBox>
     </bottom>
 </BorderPane>
